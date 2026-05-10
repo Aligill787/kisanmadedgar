@@ -1,0 +1,13 @@
+// Append / merge these rules in Firebase Console → Firestore → Rules.
+// PROJECT: adjust match paths to your security model (auth recommended for production).
+
+// Allow mobile app reads (already used by diseases, etc.)
+// match /weather_tips/{doc} { allow read: if true; allow write: if false; }
+// ...
+
+// Soil calculator uploads (anonymous deviceId — tighten for production)
+match /soil_calculations/{docId} {
+  allow create: if request.resource.keys().hasAll(['deviceId','crop','inputs','parsed','recommendations','createdAt','source'])
+                && request.resource.data.source == 'mobile_soil_calc';
+  allow read, update, delete: if false;
+}
