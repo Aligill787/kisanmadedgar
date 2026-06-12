@@ -1,7 +1,8 @@
-import { doc, getDoc } from "firebase/firestore";
 import { Stack, useLocalSearchParams } from "expo-router";
+import { doc, getDoc } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { TranslationKey } from "../../constants/translation";
 import { useTranslation } from "../../context/LanguageContext";
 import { db } from "../../firebase";

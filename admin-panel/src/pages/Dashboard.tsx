@@ -5,6 +5,7 @@ import MarketPanel from '../components/MarketPanel';
 import SeasonalAdvicePanel from '../components/SeasonalAdvicePanel';
 import SoilPanel from '../components/SoilPanel';
 import WeatherPanel from '../components/WeatherPanel';
+import QuestionsPanel from '../components/QuestionsPanel';
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState('diseases');
@@ -16,6 +17,7 @@ export default function Dashboard() {
     { id: 'market', label: '💰 Market Prices', icon: '💰' },
     { id: 'soil', label: '🌱 Soil Tips', icon: '🌱' },
     { id: 'advice', label: '📚 Seasonal Advice', icon: '📚' },
+    { id: 'questions', label: '💬 Ask Expert', icon: '💬' },
   ];
 
   return (
@@ -49,6 +51,7 @@ export default function Dashboard() {
         {activeTab === 'market' && <MarketPanel />}
         {activeTab === 'soil' && <SoilPanel />}
         {activeTab === 'advice' && <SeasonalAdvicePanel />}
+        {activeTab === 'questions' && <QuestionsPanel />}
       </div>
     </div>
   );

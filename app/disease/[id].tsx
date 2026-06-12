@@ -1,184 +1,161 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import React, { useMemo } from "react";
-import { Image, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import FallbackImage from "../../components/FallbackImage";
 import { useTranslation } from "../../context/LanguageContext";
+import { CropName, diseaseDatabase } from "../../src/data/diseaseDatabase";
 
-type DiseaseEntry = {
-  id: string;
-  name: string;
-  severity: string;
-  symptoms: string;
-  explanation: string;
-  cure: string;
-  market: string;
+const CROP_EMOJIS: Record<CropName, string> = {
+  Wheat: "🌾",
+  Cotton: "🌿",
+  Rice: "🍚",
 };
 
-type CropDetails = {
-  id: string;
-  name: string;
-  emoji: string;
-  overview: string;
-  healthyImage: string;
-  unhealthyImage: string;
-  diseases: DiseaseEntry[];
-};
+// ─── Urdu market data ────────────────────────────────────────────────────────
+const URDU_CITIES = ["لاہور", "ملتان", "فیصل آباد", "کراچی", "پشاور"];
+const URDU_SHOPS = [
+  "ہال روڈ اور بند روڈ کیڑے مار ادویات کی قطار (لاہور)",
+  "نشتر چوک / عبدالی روڈ زرعی مارکیٹ (ملتان)",
+  "جھنگ روڈ اور سوسن روڈ ان پٹ ڈیلرز (فیصل آباد)",
+  "سپر ہائی وے اور ملیر زرعی کیمیکل زون (کراچی)",
+  "دلازاک روڈ اور رنگ روڈ اسپرے شاپس (پشاور)",
+];
 
-const CROP_DETAILS: Record<string, CropDetails> = {
-  wheat: {
-    id: "wheat",
-    name: "Wheat",
-    emoji: "🌾",
-    overview: "Wheat is a core grain crop in Punjab. Select a disease to learn how to identify it and treat it using locally available solutions.",
-    healthyImage: "https://upload.wikimedia.org/wikipedia/commons/8/81/Wheat_plot.jpg",
-    unhealthyImage: "https://upload.wikimedia.org/wikipedia/commons/1/11/Stripe_rust_on_wheat_leaves.jpg",
-    diseases: [
-      {
-        id: "yellow-rust",
-        name: "Yellow Rust",
-        severity: "High",
-        symptoms: "Yellow-orange pustules appear on leaf surfaces. Leaves may curl and yield falls quickly.",
-        explanation: "A fungal disease that spreads fast in cool, wet weather. It weakens the crop before harvest.",
-        cure: "Use fungicides like Propiconazole or Tebuconazole available from Multan input dealers. Spray early morning and avoid spraying during rain.",
-        market: "Multan markets stock quality fungicides. Ask for wheat rust control brands at local pesticide shops.",
-      },
-      {
-        id: "leaf-rust",
-        name: "Leaf Rust",
-        severity: "Medium",
-        symptoms: "Small orange-brown pustules form along leaf veins. Leaves turn brown and dry out.",
-        explanation: "Leaf rust attacks the leaves and reduces photosynthesis, lowering grain quality.",
-        cure: "Use recommended rust fungicide mixtures and rotate crops after harvest. Local Multan shops sell rust control sprays.",
-        market: "Check local Multan agri stores for rust treatment products and follow label directions carefully.",
-      },
-    ],
-  },
-  cotton: {
-    id: "cotton",
-    name: "Cotton",
-    emoji: "🌿",
-    overview: "Cotton is a key cash crop. Pick a disease to read symptoms, treatment, and local market availability.",
-    healthyImage: "https://upload.wikimedia.org/wikipedia/commons/8/84/Cotton_field.jpg",
-    unhealthyImage: "https://upload.wikimedia.org/wikipedia/commons/e/e5/Cotton_leaf_curl_virus.jpg",
-    diseases: [
-      {
-        id: "leaf-curl-virus",
-        name: "Leaf Curl Virus",
-        severity: "High",
-        symptoms: "Leaves curl upward, become thick and discolored. Plant growth slows and bolls fail to form.",
-        explanation: "A viral disease spread by whiteflies. It requires prevention through insect control and healthy planting material.",
-        cure: "Spray approved insecticides such as Imidacloprid or Thiamethoxam from local Multan dealers. Remove infected plants quickly.",
-        market: "Available in Multan pesticide markets. Buy whitefly control products and use clean seed.",
-      },
-      {
-        id: "bollworm",
-        name: "Bollworm",
-        severity: "Medium",
-        symptoms: "Holes appear in bolls and young bolls drop. Larvae may be found inside cotton bolls.",
-        explanation: "Common insect pest in cotton fields during late season. Timely spray prevents heavy losses.",
-        cure: "Use insecticides like Emamectin benzoate or Lambda-cyhalothrin, sold by local dealers in Multan.",
-        market: "Multan mandi and agri stores offer bollworm control products for cotton growers.",
-      },
-    ],
-  },
-  maize: {
-    id: "maize",
-    name: "Maize",
-    emoji: "🌽",
-    overview: "Maize is widely grown for grain and fodder. Select a disease to learn treatment and available local cure products.",
-    healthyImage: "https://upload.wikimedia.org/wikipedia/commons/0/0d/Maize_field.jpg",
-    unhealthyImage: "https://upload.wikimedia.org/wikipedia/commons/2/25/Maize_leaf_blight.jpg",
-    diseases: [
-      {
-        id: "leaf-blight",
-        name: "Northern Corn Leaf Blight",
-        severity: "Medium",
-        symptoms: "Long gray-green lesions appear on leaves, which turn brown as the disease advances.",
-        explanation: "A fungal disease that reduces leaf area and lowers grain yield, especially in humid conditions.",
-        cure: "Apply fungicides like Azoxystrobin or Mancozeb available from regional agri shops.",
-        market: "Punjab stores near Multan sell maize blight sprays. Choose products labeled for maize leaf blight.",
-      },
-      {
-        id: "stem-borer",
-        name: "Stem Borer",
-        severity: "High",
-        symptoms: "Plants show dead hearts, and larvae damage stems and tassels.",
-        explanation: "A common maize pest. Early control is critical to protect plant health and yield.",
-        cure: "Use insecticides such as Chlorantraniliprole or Thiamethoxam from local pesticide sellers.",
-        market: "Multan pesticide market stocks maize stem borer control products for farmers.",
-      },
-    ],
-  },
-  rice: {
-    id: "rice",
-    name: "Rice",
-    emoji: "🍚",
-    overview: "Rice is sensitive to water and disease. Choose a condition to see symptoms and local treatment advice.",
-    healthyImage: "https://upload.wikimedia.org/wikipedia/commons/0/0c/Rice_paddy_field.jpg",
-    unhealthyImage: "https://upload.wikimedia.org/wikipedia/commons/4/4f/Rice_blast_disease.jpg",
-    diseases: [
-      {
-        id: "blast",
-        name: "Rice Blast",
-        severity: "High",
-        symptoms: "Spindle-shaped gray spots with brown borders appear on leaves and nodes.",
-        explanation: "A fungal disease that spreads rapidly in humid weather, causing severe yield loss.",
-        cure: "Spray Tricyclazole or Carbendazim bought from nearby Multan agri dealers. Use resistant varieties if possible.",
-        market: "Rice blast control products are available in Punjab agricultural markets, including Multan.",
-      },
-      {
-        id: "leaf-blight-rice",
-        name: "Bacterial Leaf Blight",
-        severity: "Medium",
-        symptoms: "Leaves turn pale green then yellow, with white stripes and drying from tips.",
-        explanation: "A bacterial disease that affects plant vigor. Clean water and seed help reduce risk.",
-        cure: "Use copper-based bactericides and continue proper water management. Local Multan sellers stock these sprays.",
-        market: "Available in local rice-growing districts; consult market dealers for rice-specific products.",
-      },
-    ],
-  },
-  sugarcane: {
-    id: "sugarcane",
-    name: "Sugarcane",
-    emoji: "🎋",
-    overview: "Sugarcane is an important cash crop. Learn about disease symptoms and the best local treatments.",
-    healthyImage: "https://upload.wikimedia.org/wikipedia/commons/1/10/Sugarcane_field.jpg",
-    unhealthyImage: "https://upload.wikimedia.org/wikipedia/commons/9/9a/Sugarcane_red_rot.jpg",
-    diseases: [
-      {
-        id: "red-rot",
-        name: "Red Rot",
-        severity: "High",
-        symptoms: "Stems show red rot inside and the crop wilts. Leaves become yellow and dry.",
-        explanation: "A fungal stem disease that can destroy fields if untreated. Crop rotation helps prevent it.",
-        cure: "Use fungicides such as Carbendazim and take advice from local extension officers in Multan.",
-        market: "Sugarcane disease sprays are available in Multan agricultural markets.",
-      },
-      {
-        id: "smut",
-        name: "Smut",
-        severity: "Medium",
-        symptoms: "Black powdery sori appear on stems or tops, reducing stalk quality.",
-        explanation: "A fungal disease spread through soil and seed. Remove infected shoots promptly.",
-        cure: "Apply recommended fungicides and use healthy seed cane from authorized local sellers.",
-        market: "Punjab and Multan sugarcane input shops carry smut control treatments.",
-      },
-    ],
-  },
-};
+// ─── Chemical solution timing/dosage/method Urdu translations ─────────────────
+// Translate common English phrases used in chemical solutions to Urdu.
+// Product names and active ingredient names remain as-is (scientific/brand names).
+function translateChemText(text: string): string {
+  // Dosage translations
+  const dosageMap: [RegExp, string][] = [
+    [/(\d+[\d–-]*\d*)\s*ml\s*\/\s*acre/gi, "$1 ملی لیٹر فی ایکڑ"],
+    [/(\d+[\d–-]*\d*)\s*g\s*\/\s*acre/gi, "$1 گرام فی ایکڑ"],
+    [/(\d+[\d–-]*\d*)\s*kg\s*\/\s*acre/gi, "$1 کلو گرام فی ایکڑ"],
+    [/(\d+[\d–-]*\d*)\s*kg\s*\/\s*kg seed/gi, "$1 کلو گرام فی کلو بیج"],
+    [/(\d+[\d–-]*\d*)\s*g\s*\/\s*kg seed/gi, "$1 گرام فی کلو بیج"],
+    [/(\d+[\d–-]*\d*)\s*L\s*\/\s*acre/gi, "$1 لیٹر فی ایکڑ"],
+    [/per label/gi, "لیبل کے مطابق"],
+    [/Per label/gi, "لیبل کے مطابق"],
+    [/Per agronomist \/ label/gi, "زرعی ماہر / لیبل کے مطابق"],
+  ];
+
+  // Timing translations
+  const timingMap: [RegExp, string][] = [
+    [/At disease first sight/gi, "بیماری کی پہلی علامت پر"],
+    [/repeat (\d+[\d–-]*\d*) days if wet weather continues/gi, "اگر گیلا موسم جاری رہے تو $1 دن بعد دہرائیں"],
+    [/Alternate with Tilt in same season if needed for resistance management/gi, "مزاحمت کنٹرول کے لیے اگر ضروری ہو تو اسی موسم میں Tilt کے ساتھ ادل بدل کریں"],
+    [/Tillering to early grain fill when pustules appear/gi, "ٹلرنگ سے دانے بھرنے کے ابتدائی مرحلے تک جب پھوڑے ظاہر ہوں"],
+    [/Second spray (\d+[\d–-]*\d*) days after first if infection persists/gi, "انفیکشن برقرار رہنے پر پہلے سپرے کے $1 دن بعد دوسرا سپرے"],
+    [/At very first stem lesions; critical before heading/gi, "تنے کے پہلے زخموں پر؛ سر نکلنے سے پہلے انتہائی ضروری"],
+    [/Alternate chemistry with Amistar Top if second spray needed/gi, "دوسرا اسپرے درکار ہو تو Amistar Top سے متبادل کیمیکل استعمال کریں"],
+    [/Seed treatment before sowing only/gi, "صرف بوائی سے پہلے بیج کا علاج"],
+    [/Pre-sowing seed dressing/gi, "بوائی سے پہلے بیج کا علاج"],
+    [/Mandatory seed treatment before sowing/gi, "بوائی سے پہلے لازمی بیج علاج"],
+    [/At first visible colonies; before flag leaf emergence ideally/gi, "پہلی نظر آنے والی کالونیوں پر؛ ترجیحاً جھنڈی کے پتے سے پہلے"],
+    [/Cool weather; avoid oil mixes; repeat (\d+[\d–-]*\d*) days/gi, "ٹھنڈے موسم میں؛ تیل کی ملاوٹ سے بچیں؛ $1 دن بعد دہرائیں"],
+    [/T1 \(GS30–32\) protectant; T2 at flag leaf if wet/gi, "T1 (GS30–32) محافظ؛ گیلے موسم میں جھنڈی پر T2"],
+    [/Early lesion appearance on lower canopy/gi, "نچلی چھتر پر ابتدائی زخموں پر"],
+    [/Full ear emergence — early flowering \(critical 3–5 day window\)/gi, "مکمل بال نکلنا — ابتدائی پھول (اہم 3–5 دن کی کھڑکی)"],
+    [/Same flowering window if approved/gi, "منظور ہو تو اسی پھول کی مدت میں"],
+    [/At first tan lesions spreading upward/gi, "اوپر پھیلتے ہلکے بھورے زخموں پر"],
+    [/Protectant \+ curative combo in high humidity/gi, "زیادہ نمی میں محافظ + علاجی مجموعہ"],
+    [/Seedling dressing before drill/gi, "کاشت سے پہلے پودے کا علاج"],
+    [/At first crown lesions/gi, "پہلے تاج کے زخموں پر"],
+    [/Immediately at (\d+)% crop emergence/gi, "فوری طور پر $1% فصل نکلنے پر"],
+    [/At booting or when lesions noted/gi, "بوٹنگ پر یا زخم نظر آنے پر"],
+    [/Before sowing; deep application/gi, "بوائی سے پہلے؛ گہری لگائیں"],
+    [/At heading/gi, "سر نکلنے پر"],
+    [/Apply immediately on disease detection/gi, "بیماری معلوم ہونے پر فوری لگائیں"],
+    [/At first spot; repeat if (\d+) days remain in crop/gi, "پہلے دھبے پر؛ اگر $1 دن باقی ہوں تو دہرائیں"],
+    [/Seedling to 4-leaf stage/gi, "پودے سے 4 پتوں کے مرحلے تک"],
+    [/At knee-height and again at booting/gi, "گھٹنے کی اونچائی پر اور پھر بوٹنگ پر"],
+    [/Apply at first symptom appearance/gi, "پہلی علامت ظاہر ہونے پر لگائیں"],
+    [/At first flag leaf symptom/gi, "جھنڈی کے پتے پر پہلی علامت پر"],
+  ];
+
+  // Application method translations
+  const methodMap: [RegExp, string][] = [
+    [/Mix in 600 L water per acre; calibrate sprayer; use flat-fan nozzles\./gi, "فی ایکڑ 600 لیٹر پانی میں ملائیں؛ سپریئر کو کیلیبریٹ کریں؛ فلیٹ-فین نوزلز استعمال کریں۔"],
+    [/Mix in 400–500 L water per acre for dense canopy crops\./gi, "گھنی فصلوں کے لیے فی ایکڑ 400–500 لیٹر پانی میں ملائیں۔"],
+    [/Slurry treat seed in cement mixer or poly bag; air-dry in shade before drilling/gi, "سیمنٹ مکسر یا پولی بیگ میں بیج کو سلری سے علاج کریں؛ کاشت سے پہلے سایہ میں خشک کریں"],
+    [/Uniform slurry; dry shade; sow same day if possible/gi, "یکساں سلری؛ سایہ میں خشک؛ ممکن ہو تو اسی دن بوئیں"],
+    [/Commercial slurry treater preferred/gi, "کمرشل سلری ٹریٹر ترجیحی ہے"],
+    [/Drench around base; good soil moisture required/gi, "بنیاد کے گرد ڈرینچ کریں؛ اچھی مٹی کی نمی ضروری ہے"],
+    [/Soil drench at base of crown/gi, "تاج کی بنیاد پر مٹی ڈرینچ"],
+    [/Band apply at sowing or furrow drench/gi, "بوائی پر بینڈ لگائیں یا کھال میں ڈرینچ"],
+    [/Foliar spray/gi, "پتوں پر اسپرے"],
+    [/Per agronomist direction/gi, "زرعی ماہر کی ہدایت کے مطابق"],
+    [/Seed treatment/gi, "بیج کا علاج"],
+  ];
+
+  let result = text;
+  const allMaps = [...dosageMap, ...timingMap, ...methodMap];
+  for (const [pattern, replacement] of allMaps) {
+    if (typeof replacement === "string") {
+      result = result.replace(pattern, replacement);
+    }
+  }
+  return result;
+}
+
+function translatePrice(text: string): string {
+  let result = text;
+  result = result.replace(/PKR/gi, "روپے");
+  result = result.replace(/\(indicative\)/gi, "(تخمینہ)");
+  result = result.replace(/\/ L/gi, "فی لیٹر");
+  result = result.replace(/\/ kg/gi, "فی کلو");
+  result = result.replace(/\/ g/gi, "فی گرام");
+  result = result.replace(/\/ (\d+)\s*g/gi, "فی $1 گرام");
+  result = result.replace(/\/ (\d+)\s*ml/gi, "فی $1 ملی لیٹر");
+  result = result.replace(/\/ bottle/gi, "فی بوتل");
+  result = result.replace(/\/ unit/gi, "فی یونٹ");
+  result = result.replace(/\/ pack/gi, "فی پیک");
+  result = result.replace(/\/ 8\s*kg/gi, "فی 8 کلو");
+  result = result.replace(/combined/gi, "مشترکہ");
+  result = result.replace(/high\s*–\s*restricted/gi, "زیادہ – ممنوعہ");
+  return result;
+}
 
 export default function DiseaseDetailScreen() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const cropKey = normalizeText(String(id || ""));
+  const cropName =
+    (String(id || "") as any).charAt(0).toUpperCase() +
+    String(id || "").slice(1).toLowerCase();
 
-  const crop = useMemo(() => CROP_DETAILS[cropKey] || null, [cropKey]);
+  const diseases = useMemo(() => {
+    if (!cropName) return [];
+    return diseaseDatabase.filter((d) => d.crop === cropName);
+  }, [cropName]);
 
-  if (!crop) {
+  const isUrdu = language === "ur";
+
+  const emoji = CROP_EMOJIS[cropName as CropName] || "🌾";
+
+  // Crop title in selected language
+  const cropTitle = (() => {
+    if (isUrdu) {
+      if (cropName === "Wheat") return "گندم";
+      if (cropName === "Cotton") return "کپاس";
+      if (cropName === "Rice") return "چاول";
+    }
+    return cropName;
+  })();
+
+  // Overview text
+  const overview = (() => {
+    if (cropName === "Wheat") return t("disOverviewWheat");
+    if (cropName === "Cotton") return t("disOverviewCotton");
+    if (cropName === "Rice") return t("disOverviewRice");
+    return t("disDetailNoDisease");
+  })();
+
+  if (diseases.length === 0) {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ title: t("titleDisease") }} />
         <View style={styles.emptyContainer}>
-          <Text style={styles.loadingText}>Crop details not found. Please select a crop from the list.</Text>
+          <Text style={styles.loadingText}>{t("disDetailNoDisease")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -186,45 +163,215 @@ export default function DiseaseDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ title: crop.name }} />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <Stack.Screen options={{ title: cropTitle }} />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top crop header */}
         <View style={styles.topSection}>
-          <Text style={styles.cropTitle}>{crop.emoji} {crop.name}</Text>
-          <Text style={styles.overviewText}>{crop.overview}</Text>
+          <Text style={[styles.cropTitle, isUrdu && styles.urduText]}>
+            {emoji} {cropTitle}
+          </Text>
+          <Text style={[styles.overviewText, isUrdu && styles.urduText]}>
+            {overview}
+          </Text>
         </View>
 
-        <View style={styles.previewRow}>
-          <View style={styles.previewCard}>
-            <Text style={styles.previewLabel}>Healthy Example</Text>
-            <Image source={{ uri: crop.healthyImage }} style={styles.previewImage} resizeMode="cover" />
-          </View>
-          <View style={styles.previewCard}>
-            <Text style={styles.previewLabel}>Unhealthy Example</Text>
-            <Image source={{ uri: crop.unhealthyImage }} style={styles.previewImage} resizeMode="cover" />
-          </View>
-        </View>
+        {diseases.map((disease) => {
+          // ── Display values ──────────────────────────────────────────────
+          const displayName = isUrdu
+            ? (disease.nameUrdu || disease.nameEnglish)
+            : disease.nameEnglish;
 
-        {crop.diseases.map((disease) => (
-          <View key={disease.id} style={styles.card}>
-            <Text style={styles.diseaseTitle}>{disease.name}</Text>
-            <View style={styles.badgeRow}>
-              <Text style={styles.severity}>{disease.severity}</Text>
-              <Text style={styles.marketBadge}>Local Cure</Text>
+          const displaySymptoms = isUrdu && disease.symptomsUrdu && disease.symptomsUrdu.length > 0
+            ? disease.symptomsUrdu
+            : disease.symptoms;
+
+          const displayCausal = isUrdu && disease.causalOrganismUrdu
+            ? disease.causalOrganismUrdu
+            : disease.causalOrganism;
+
+          const displayYieldLoss = isUrdu && disease.yieldLossUrdu
+            ? disease.yieldLossUrdu
+            : disease.yieldLoss;
+
+          const displayOrganic = isUrdu && disease.organicRemedyUrdu
+            ? disease.organicRemedyUrdu
+            : disease.organicRemedy;
+
+          const displayPrevention = isUrdu && disease.preventionTipsUrdu && disease.preventionTipsUrdu.length > 0
+            ? disease.preventionTipsUrdu
+            : disease.preventionTips;
+
+          const displayCities = isUrdu
+            ? URDU_CITIES
+            : disease.marketAvailability.cities;
+
+          const displayShops = isUrdu
+            ? URDU_SHOPS
+            : disease.marketAvailability.shops;
+
+          return (
+            <View key={disease.id} style={styles.card}>
+              {/* Disease Image */}
+              <FallbackImage
+                source={disease.infectedImageUrl}
+                style={styles.diseaseImage}
+                contentFit="cover"
+              />
+
+              {/* Disease name */}
+              <Text style={[styles.diseaseTitle, isUrdu && styles.urduText]}>
+                {displayName}
+              </Text>
+
+              {/* Causal Organism badge */}
+              <View style={styles.badgeRow}>
+                <Text style={[styles.severityBadge, isUrdu && styles.urduText]}>
+                  {t("disDetailCausal")}:{" "}
+                  {isUrdu
+                    ? displayCausal
+                    : displayCausal.split("(")[0].trim()}
+                </Text>
+              </View>
+
+              {/* Symptoms */}
+              <Text style={[styles.sectionLabel, isUrdu && styles.urduText]}>
+                {t("disDetailSymptoms")}
+              </Text>
+              {displaySymptoms.map((symptom, i) => (
+                <Text
+                  key={i}
+                  style={[styles.bulletPoint, isUrdu && styles.urduText]}
+                >
+                  {"• "}
+                  {symptom}
+                </Text>
+              ))}
+
+              {/* Yield Loss */}
+              <Text style={[styles.sectionLabel, isUrdu && styles.urduText]}>
+                {t("disDetailYieldLoss")}
+              </Text>
+              <Text style={[styles.sectionText, isUrdu && styles.urduText]}>
+                {displayYieldLoss}
+              </Text>
+
+              {/* Chemical Solutions */}
+              <Text style={[styles.sectionLabel, isUrdu && styles.urduText]}>
+                {t("disDetailChemical")}
+              </Text>
+              {disease.chemicalSolutions.map((sol, i) => (
+                <View key={i} style={styles.solutionBox}>
+                  {/* Product name — brand/scientific, keep as-is */}
+                  <Text style={styles.productName}>{sol.productName}</Text>
+
+                  {/* Active ingredient — scientific name, keep as-is */}
+                  <View style={styles.chemRow}>
+                    <Text style={[styles.chemLabel, isUrdu && styles.urduText]}>
+                      {t("disDetailActive")}:{" "}
+                    </Text>
+                    <Text style={styles.chemValue}>{sol.activeIngredient}</Text>
+                  </View>
+
+                  {/* Dosage */}
+                  <View style={styles.chemRow}>
+                    <Text style={[styles.chemLabel, isUrdu && styles.urduText]}>
+                      {t("disDetailDosage")}:{" "}
+                    </Text>
+                    <Text style={[styles.chemValue, isUrdu && styles.urduText]}>
+                      {isUrdu
+                        ? (sol.dosageUrdu || translateChemText(sol.dosage))
+                        : sol.dosage}
+                    </Text>
+                  </View>
+
+                  {/* Price */}
+                  <View style={styles.chemRow}>
+                    <Text style={[styles.chemLabel, isUrdu && styles.urduText]}>
+                      {t("disDetailPrice")}:{" "}
+                    </Text>
+                    <Text style={styles.chemValue}>
+                      {isUrdu ? translatePrice(sol.priceRange) : sol.priceRange}
+                    </Text>
+                  </View>
+
+                  {/* Timing */}
+                  <View style={styles.chemRow}>
+                    <Text style={[styles.chemLabel, isUrdu && styles.urduText]}>
+                      {t("disDetailTiming")}:{" "}
+                    </Text>
+                    <Text style={[styles.chemValue, isUrdu && styles.urduText]}>
+                      {isUrdu
+                        ? (sol.timingUrdu || translateChemText(sol.timing))
+                        : sol.timing}
+                    </Text>
+                  </View>
+
+                  {/* Application Method */}
+                  <View style={styles.chemRow}>
+                    <Text style={[styles.chemLabel, isUrdu && styles.urduText]}>
+                      {isUrdu ? "استعمال کا طریقہ" : "Method"}:{" "}
+                    </Text>
+                    <Text style={[styles.chemValue, isUrdu && styles.urduText]}>
+                      {isUrdu
+                        ? (sol.applicationMethodUrdu ||
+                            translateChemText(sol.applicationMethod))
+                        : sol.applicationMethod}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+
+              {/* Organic Remedy */}
+              <Text style={[styles.sectionLabel, isUrdu && styles.urduText]}>
+                {t("disDetailOrganic")}
+              </Text>
+              <Text style={[styles.sectionText, isUrdu && styles.urduText]}>
+                {displayOrganic}
+              </Text>
+
+              {/* Prevention Tips */}
+              <Text style={[styles.sectionLabel, isUrdu && styles.urduText]}>
+                {t("disDetailPrevention")}
+              </Text>
+              {displayPrevention.map((tip, i) => (
+                <Text
+                  key={i}
+                  style={[styles.bulletPoint, isUrdu && styles.urduText]}
+                >
+                  {"• "}
+                  {tip}
+                </Text>
+              ))}
+
+              {/* Market Availability */}
+              <Text style={[styles.sectionLabel, isUrdu && styles.urduText]}>
+                {t("disDetailMarket")}
+              </Text>
+              <Text style={[styles.subLabel, isUrdu && styles.urduText]}>
+                {t("disDetailCities")}:
+              </Text>
+              <Text style={[styles.sectionText, isUrdu && styles.urduText]}>
+                {displayCities.join("، ")}
+              </Text>
+
+              <Text style={[styles.subLabel, isUrdu && styles.urduText]}>
+                {t("disDetailShops")}:
+              </Text>
+              {displayShops.map((shop, i) => (
+                <Text
+                  key={i}
+                  style={[styles.bulletPoint, isUrdu && styles.urduText]}
+                >
+                  {"• "}
+                  {shop}
+                </Text>
+              ))}
             </View>
-
-            <Text style={styles.sectionLabel}>What is this?</Text>
-            <Text style={styles.sectionText}>{disease.explanation}</Text>
-
-            <Text style={styles.sectionLabel}>Symptoms</Text>
-            <Text style={styles.sectionText}>{disease.symptoms}</Text>
-
-            <Text style={styles.sectionLabel}>Treatment</Text>
-            <Text style={styles.sectionText}>{disease.cure}</Text>
-
-            <Text style={styles.sectionLabel}>Local market availability</Text>
-            <Text style={styles.sectionText}>{disease.market}</Text>
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
@@ -233,24 +380,122 @@ export default function DiseaseDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F0F2F0" },
   scrollContent: { padding: 16, paddingBottom: 30 },
-  emptyContainer: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
   loadingText: { fontSize: 16, color: "#666", textAlign: "center" },
-  topSection: { marginBottom: 16, padding: 14, backgroundColor: "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: "#E8F5E9" },
+  topSection: {
+    marginBottom: 16,
+    padding: 14,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E8F5E9",
+  },
   cropTitle: { fontSize: 24, fontWeight: "900", color: "#1B5E20" },
-  overviewText: { fontSize: 14, color: "#444", marginTop: 10, lineHeight: 20 },
-  previewRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, marginBottom: 16 },
-  previewCard: { flex: 1, backgroundColor: "#FFFFFF", borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E8F5E9" },
-  previewLabel: { fontSize: 12, fontWeight: "900", color: "#2E7D32", padding: 10, backgroundColor: "#E8F5E9" },
-  previewImage: { width: "100%", height: 140, backgroundColor: "#E8F5E9" },
-  card: { marginBottom: 16, backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, borderWidth: 1, borderColor: "#E8F5E9" },
-  diseaseTitle: { fontSize: 20, fontWeight: "900", color: "#1B5E20", marginBottom: 10 },
-  badgeRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
-  severity: { fontSize: 12, fontWeight: "900", color: "#D84315", backgroundColor: "#FFEBEE", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  marketBadge: { fontSize: 12, fontWeight: "900", color: "#1B5E20", backgroundColor: "#E8F5E9", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  sectionLabel: { fontSize: 12, color: "#2E7D32", fontWeight: "900", marginTop: 10, marginBottom: 6 },
-  sectionText: { fontSize: 14, color: "#333", lineHeight: 20 },
+  overviewText: { fontSize: 14, color: "#444", marginTop: 10, lineHeight: 22 },
+  urduText: {
+    textAlign: "right",
+    writingDirection: "rtl",
+    lineHeight: 26,
+    fontFamily: undefined,
+  },
+  card: {
+    marginBottom: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E8F5E9",
+    overflow: "hidden",
+  },
+  diseaseImage: {
+    width: "100%",
+    height: 220,
+    borderRadius: 12,
+    marginBottom: 14,
+    backgroundColor: "#E8F5E9",
+  },
+  diseaseTitle: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: "#1B5E20",
+    marginBottom: 6,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    justifyContent: "flex-start",
+    alignItems: "center",
+    marginBottom: 12,
+    flexWrap: "wrap",
+  },
+  severityBadge: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#D84315",
+    backgroundColor: "#FFEBEE",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    flexShrink: 1,
+  },
+  sectionLabel: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#1B5E20",
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  subLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#2E7D32",
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  sectionText: { fontSize: 13, color: "#555", lineHeight: 22 },
+  bulletPoint: {
+    fontSize: 13,
+    color: "#555",
+    lineHeight: 22,
+    marginLeft: 8,
+    marginTop: 4,
+  },
+  solutionBox: {
+    backgroundColor: "#F5F5F5",
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 8,
+    marginBottom: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: "#2E7D32",
+  },
+  productName: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: "#1B5E20",
+    marginBottom: 8,
+  },
+  chemRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: 4,
+    alignItems: "flex-start",
+  },
+  chemLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#444",
+    lineHeight: 18,
+  },
+  chemValue: {
+    fontSize: 12,
+    color: "#555",
+    lineHeight: 18,
+    flex: 1,
+    flexWrap: "wrap",
+  },
 });
-
-function normalizeText(value: string) {
-  return value.trim().toLowerCase().replace(/\s+/g, "");
-}

@@ -2,16 +2,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../lib/AuthContext";
 
 type ProfileData = {
@@ -27,7 +27,7 @@ function profileKey(cnic: string) {
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { isAuthenticated, isLoading, currentCnic } = useAuth();
+  const { isAuthenticated, isLoading, currentCnic, storeProfileInFirebase } = useAuth();
 
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [hasSavedProfile, setHasSavedProfile] = useState(false);
@@ -106,15 +106,22 @@ export default function ProfileScreen() {
     }
 
     try {
+      const profileData = {
+        name: form.name.trim(),
+        cnic: form.cnic.trim(),
+        mobile: form.mobile.trim(),
+        address: form.address.trim(),
+      };
+
+      // Save to AsyncStorage
       await AsyncStorage.setItem(
         profileKey(form.cnic),
-        JSON.stringify({
-          name: form.name.trim(),
-          cnic: form.cnic.trim(),
-          mobile: form.mobile.trim(),
-          address: form.address.trim(),
-        })
+        JSON.stringify(profileData)
       );
+
+      // Also save to Firebase for long-term records
+      await storeProfileInFirebase(form.cnic, { name: form.name.trim() });
+
       setHasSavedProfile(true);
       setEditing(false);
       Alert.alert("Saved", "Profile saved successfully.");

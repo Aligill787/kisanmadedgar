@@ -3,18 +3,18 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useRouter } from "expo-router";
 import React from "react";
 import {
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Switch,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
-import { useThemeColor } from "../hooks/use-theme-color";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "../context/LanguageContext";
 import { useSettings } from "../context/SettingsContext";
+import { useThemeColor } from "../hooks/use-theme-color";
 
 export default function SettingsScreen() {
   const router = useRouter();

@@ -1,4 +1,5 @@
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
+import { documentDirectory } from "expo-file-system/legacy";
 import { useEffect, useState } from "react";
 import { Image, type ImageProps, Platform } from "react-native";
 
@@ -25,7 +26,7 @@ export default function CachedImage({ source, ...props }: CachedImageProps) {
       }
 
       try {
-        const cacheDir = `${FileSystem.cacheDirectory}image-cache/`;
+        const cacheDir = `${documentDirectory}image-cache/`;
         await FileSystem.makeDirectoryAsync(cacheDir, { intermediates: true });
         const cacheName = remoteUri.replace(/[^a-z0-9]/gi, "_").slice(0, 240);
         const cachedPath = `${cacheDir}${cacheName}.jpg`;

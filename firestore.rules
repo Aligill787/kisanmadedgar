@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------
+    // FARMER QUESTIONS (Ask Expert Feature)
+    // Any authenticated or anonymous user can submit and read their own questions.
+    // Anyone can read all questions (needed for admin panel which uses its own auth).
+    // -----------------------------------------------
+    match /questions/{questionId} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if true;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------
+    // User Accounts - authentication system
+    // -----------------------------------------------
+    match /user_accounts/{cnic} {
+      allow create: if request.auth == null && request.resource.data.cnic == cnic;
+      allow read: if request.auth == null && resource.data.cnic == cnic;
+      allow update: if request.auth == null && resource.data.cnic == cnic;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------
+    // User Sessions - track login sessions
+    // -----------------------------------------------
+    match /user_sessions/{cnic} {
+      allow create, write: if request.auth == null && request.resource.data.cnic == cnic;
+      allow read: if request.auth == null && resource.data.cnic == cnic;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------
+    // User Profiles - store user profile information
+    // -----------------------------------------------
+    match /user_profiles/{cnic} {
+      allow create, write: if true;
+      allow read: if true;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------
+    // Login Events - audit trail
+    // -----------------------------------------------
+    match /login_events/{docId} {
+      allow create: if true;
+      allow read: if false;
+      allow write: if false;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------
+    // Crops - public read
+    // -----------------------------------------------
+    match /crops/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // -----------------------------------------------
+    // Disease Information - public read
+    // -----------------------------------------------
+    match /diseases/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // -----------------------------------------------
+    // Weather Tips - public read
+    // -----------------------------------------------
+    match /weather_tips/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // -----------------------------------------------
+    // Market Prices - public read
+    // -----------------------------------------------
+    match /market_prices/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // -----------------------------------------------
+    // Soil Tips - public read
+    // -----------------------------------------------
+    match /soil_tips/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // -----------------------------------------------
+    // Seasonal Advice - public read
+    // -----------------------------------------------
+    match /seasonal_advice/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // -----------------------------------------------
+    // Soil Calculations - anonymous uploads
+    // -----------------------------------------------
+    match /soil_calculations/{docId} {
+      allow create: if request.resource.keys().hasAll(['deviceId', 'crop', 'inputs', 'parsed', 'recommendations', 'createdAt', 'source'])
+                    && request.resource.data.source == 'mobile_soil_calc';
+      allow read: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

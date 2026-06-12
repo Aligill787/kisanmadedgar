@@ -1,16 +1,17 @@
 import { Stack, useRouter } from "expo-router";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, onSnapshot } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-    SafeAreaView,
     ScrollView,
     StyleSheet,
     Text,
     TouchableOpacity,
     View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "../context/LanguageContext";
 import { db } from "../firebase";
+
 
 type CropId = "r1" | "r2" | "r3" | "r4" | "k1" | "k2" | "k3" | "k4" | "k5";
 type Season = "rabi" | "kharif";
@@ -43,16 +44,28 @@ const FALLBACK_CROPS: ListCrop[] = [
 ];
 
 export default function Disease() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const router = useRouter();
   const [crops, setCrops] = useState<ListCrop[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Urdu names map for the 9 fallback crops
+  const urduNameMap: Record<string, string> = {
+    r1: t("disCropWheat"),
+    r2: t("disCropMustard"),
+    r3: t("disCropGram"),
+    r4: t("disCropBarley"),
+    k1: t("disCropRice"),
+    k2: t("disCropCotton"),
+    k3: t("disCropSugarcane"),
+    k4: t("disCropMaize"),
+    k5: t("disCropMango"),
+  };
+
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const snap = await getDocs(collection(db, "crops"));
+    const unsubscribe = onSnapshot(
+      collection(db, "crops"),
+      (snap) => {
         const data = snap.docs.map((doc) => {
           const item = doc.data() as CropDoc;
           const rawId = String(item.id ?? doc.id);
@@ -65,20 +78,27 @@ export default function Disease() {
             emoji: item.emoji || defaultEmoji(rawId),
           };
         });
-        if (alive) setCrops(data);
-      } catch (error) {
-        console.warn("crops fetch:", error);
-      } finally {
-        if (alive) setLoading(false);
+        setCrops(data);
+        setLoading(false);
+      },
+      (error) => {
+        console.warn("crops snapshot:", error);
+        setLoading(false);
       }
-    })();
+    );
 
-    return () => {
-      alive = false;
-    };
+    return () => unsubscribe();
   }, []);
 
   const allCrops = useMemo(() => (crops.length > 0 ? crops : FALLBACK_CROPS), [crops]);
+
+  // Return display name based on language
+  const getDisplayName = (crop: ListCrop): string => {
+    if (language === "ur") {
+      return urduNameMap[crop.id] ?? crop.name;
+    }
+    return crop.name;
+  };
 
   const renderCropButton = (crop: ListCrop) => (
     <TouchableOpacity
@@ -98,7 +118,7 @@ export default function Disease() {
     >
       <Text style={styles.iconText}>{crop.emoji}</Text>
       <Text numberOfLines={2} style={styles.cropName}>
-        {crop.name}
+        {getDisplayName(crop)}
       </Text>
     </TouchableOpacity>
   );
@@ -114,19 +134,19 @@ export default function Disease() {
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle}>🦠 Crop Disease Library</Text>
-          <Text style={styles.headerSub}>Select a crop to view diseases, symptoms, treatments and pictures.</Text>
+          <Text style={styles.headerTitle}>{t("disLibTitle")}</Text>
+          <Text style={styles.headerSub}>{t("disLibSub")}</Text>
         </View>
 
         {loading ? (
-          <Text style={styles.loadingText}>Loading crops...</Text>
+          <Text style={styles.loadingText}>{t("disLibLoading")}</Text>
         ) : (
           <View style={styles.gridWrap}>{allCrops.map(renderCropButton)}</View>
         )}
 
         {!loading && allCrops.length === 0 ? (
           <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>No crops found.</Text>
+            <Text style={styles.loadingText}>{t("disLibNoCrops")}</Text>
           </View>
         ) : null}
       </ScrollView>

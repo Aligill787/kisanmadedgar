@@ -1,9 +1,17 @@
 // Append / merge these rules in Firebase Console → Firestore → Rules.
 // PROJECT: adjust match paths to your security model (auth recommended for production).
 
+// Allow authenticated users to read/write crops
+match /crops/{doc} {
+  allow read, write: if request.auth != null;
+}
+
 // Allow mobile app reads (already used by diseases, etc.)
-// match /weather_tips/{doc} { allow read: if true; allow write: if false; }
-// ...
+match /diseases/{doc} { allow read: if true; allow write: if request.auth != null; }
+match /weather_tips/{doc} { allow read: if true; allow write: if request.auth != null; }
+match /market_prices/{doc} { allow read: if true; allow write: if request.auth != null; }
+match /soil_tips/{doc} { allow read: if true; allow write: if request.auth != null; }
+match /seasonal_advice/{doc} { allow read: if true; allow write: if request.auth != null; }
 
 // Soil calculator uploads (anonymous deviceId — tighten for production)
 match /soil_calculations/{docId} {

@@ -1,7 +1,8 @@
-import { collection, getDocs } from "firebase/firestore";
 import { Stack, useRouter } from "expo-router";
+import { collection, onSnapshot } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { TranslationKey } from "../constants/translation";
 import { useTranslation } from "../context/LanguageContext";
 import { db } from "../firebase";
@@ -35,10 +36,9 @@ export default function CropScreen() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const snap = await getDocs(collection(db, "crops"));
+    const unsubscribe = onSnapshot(
+      collection(db, "crops"),
+      (snap) => {
         const data = snap.docs.map((doc) => {
           const item = doc.data() as CropDoc;
           const rawId = String(item.id ?? doc.id);
@@ -51,17 +51,16 @@ export default function CropScreen() {
             name: item.name || getFallbackName(rawId, t),
           };
         });
-        if (alive) setRemoteCrops(data);
-      } catch (error) {
-        console.warn("crops fetch:", error);
-      } finally {
-        if (alive) setLoading(false);
+        setRemoteCrops(data);
+        setLoading(false);
+      },
+      (error) => {
+        console.warn("crops snapshot error:", error);
+        setLoading(false);
       }
-    })();
+    );
 
-    return () => {
-      alive = false;
-    };
+    return () => unsubscribe();
   }, [t]);
 
   const localFallback = useMemo<ListCrop[]>(

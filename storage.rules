@@ -1,0 +1,17 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Default deny all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Allow voice recording uploads under questions folder
+    // Any user (logged in or not) can upload their voice recordings
+    match /questions/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}

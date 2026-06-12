@@ -5,13 +5,13 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
     Platform,
-    SafeAreaView,
     ScrollView,
     StyleSheet,
     Text,
     TouchableOpacity,
     View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "../context/LanguageContext";
 import { useSettings } from "../context/SettingsContext";
 import { useThemeColor } from "../hooks/use-theme-color";
@@ -20,7 +20,7 @@ import { useAuth } from "../lib/AuthContext";
 export default function Home() {
   const { t, language } = useTranslation();
   const { darkMode, setLanguage } = useSettings();
-  const { isAuthenticated, isLoading, currentCnic } = useAuth();
+  const { isAuthenticated, isLoading, currentCnic, getProfileFromFirebase } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [profileName, setProfileName] = useState("");
   const [homeTemp, setHomeTemp] = useState<string>("--°C");
@@ -73,6 +73,14 @@ export default function Home() {
       return;
     }
     try {
+      // First try to get from Firebase
+      const firebaseProfile = await getProfileFromFirebase(currentCnic);
+      if (firebaseProfile?.name) {
+        setProfileName(firebaseProfile.name.trim());
+        return;
+      }
+
+      // Fall back to AsyncStorage
       const raw = await AsyncStorage.getItem(`profile_${currentCnic}`);
       if (!raw) {
         setProfileName("");
@@ -83,7 +91,7 @@ export default function Home() {
     } catch {
       setProfileName("");
     }
-  }, [currentCnic]);
+  }, [currentCnic, getProfileFromFirebase]);
 
   useEffect(() => {
     void loadProfileName();
@@ -110,7 +118,10 @@ export default function Home() {
     });
   };
 
-  const navigateTo = (screen: string) => router.push(screen as any);
+  const navigateTo = (screen: string) => {
+    const path = screen.startsWith("/") ? screen : `/${screen}`;
+    router.push(path as any);
+  };
   const toggleLanguage = () => setLanguage(language === "en" ? "ur" : "en");
 
   return (
@@ -183,7 +194,7 @@ export default function Home() {
           <TouchableOpacity
             style={styles.heroContainer}
             activeOpacity={0.9}
-            onPress={() => navigateTo("crop-doctor")}
+            onPress={() => navigateTo("camera")}
           >
             <LinearGradient
               colors={["#1B5E20", "#388E3C"]}
@@ -206,6 +217,24 @@ export default function Home() {
                   <Text style={{ fontSize: 40 }}>🔍</Text>
                 </View>
               </View>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.recommendationBanner}
+            activeOpacity={0.9}
+            onPress={() => navigateTo("crop-recommendation")}
+          >
+            <LinearGradient
+              colors={["#1B5E20", "#43A047"]}
+              style={styles.recommendationContent}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={styles.recommendationTitle}>Crop Recommendation</Text>
+              <Text style={styles.recommendationSubtitle}>
+                Find the best crop for your soil report and upcoming season.
+              </Text>
             </LinearGradient>
           </TouchableOpacity>
 
@@ -242,7 +271,7 @@ export default function Home() {
               </View>
               <Text style={styles.serviceLabel}>{t("homeServiceAdvice")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.serviceItem} onPress={() => navigateTo("disease")}>
+            <TouchableOpacity style={styles.serviceItem} onPress={() => navigateTo("crop-doctor")}>
               <View style={[styles.serviceIcon, { backgroundColor: "#FFEBEE" }]}>
                 <Text style={{ fontSize: 24 }}>🦠</Text>
               </View>
@@ -265,7 +294,7 @@ export default function Home() {
             <Text style={styles.navIcon}>🌾</Text>
           </TouchableOpacity>
           <View style={styles.fabPlaceholder}>
-              <TouchableOpacity style={styles.fabBtn} onPress={() => navigateTo("crop-doctor")}>
+              <TouchableOpacity style={styles.fabBtn} onPress={() => navigateTo("camera")}> 
               <LinearGradient colors={["#FBC02D", "#FFA000"]} style={styles.fabGradient}>
                 <Text style={{ fontSize: 26, color: "#1B5E20" }}>🌾</Text>
               </LinearGradient>
@@ -377,13 +406,35 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: { fontSize: 19, fontWeight: "900", color: "#222" },
+  recommendationBanner: {
+    marginHorizontal: 25,
+    borderRadius: 24,
+    overflow: "hidden",
+    marginBottom: 18,
+    elevation: 8,
+    shadowColor: "#1B5E20",
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+  },
+  recommendationContent: {
+    padding: 20,
+  },
+  recommendationTitle: {
+    color: "#FFF",
+    fontSize: 18,
+    fontWeight: "900",
+    marginBottom: 6,
+  },
+  recommendationSubtitle: {
+    color: "#E8F5E9",
+    fontSize: 13,
+    lineHeight: 18,
+  },
   serviceGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-around",
     paddingHorizontal: 15,
-    rowGap: 20,
-    columnGap: 10,
   },
   serviceItem: {
     alignItems: "center",

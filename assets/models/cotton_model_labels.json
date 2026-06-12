@@ -1,0 +1,11 @@
+{
+  "imageSize": 180,
+  "classes": [
+    { "name": "Aphids", "diseaseId": "cotton_cotton_aphids" },
+    { "name": "Army Worms", "diseaseId": "cotton_armyworm" },
+    { "name": "Bacterial Blight", "diseaseId": "cotton_bacterial_blight" },
+    { "name": "Healthy leaf", "diseaseId": "healthy" },
+    { "name": "Powdery Mildew", "diseaseId": "cotton_grey_mildew" },
+    { "name": "Target Spot", "diseaseId": "cotton_alternaria_leaf_spot" }
+  ]
+}

@@ -1,18 +1,18 @@
-import { collection, getDocs } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
+import { collection, onSnapshot } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { TranslationKey } from "../constants/translation";
-import { db } from "../firebase";
 import { useTranslation } from "../context/LanguageContext";
+import { db } from "../firebase";
 
 type MarketDoc = {
   id?: number;
@@ -60,24 +60,23 @@ export default function Market() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const snap = await getDocs(collection(db, "market_prices"));
+    const unsubscribe = onSnapshot(
+      collection(db, "market_prices"),
+      (snap) => {
         const data = snap.docs.map((d) => d.data() as MarketDoc);
         data.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
         const usable = data.filter((x) => x.crop && x.price);
-        if (alive) setRemote(usable);
-      } catch (e) {
-        console.warn("market_prices fetch:", e);
-        if (alive) setRemote([]);
-      } finally {
-        if (alive) setLoading(false);
+        setRemote(usable);
+        setLoading(false);
+      },
+      (error) => {
+        console.warn("market_prices snapshot error:", error);
+        setRemote([]);
+        setLoading(false);
       }
-    })();
-    return () => {
-      alive = false;
-    };
+    );
+
+    return () => unsubscribe();
   }, []);
 
   const rows: DisplayRow[] = useMemo(() => {

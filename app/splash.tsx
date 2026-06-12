@@ -18,7 +18,7 @@ export default function Splash() {
   return (
     <View style={styles.container}>
       <Image
-        source={require("../assets/images/download.png")}
+        source={require("../assets/images/icon.png")}
         style={styles.logo}
         resizeMode="contain"
       />

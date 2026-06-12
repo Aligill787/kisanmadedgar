@@ -1,229 +1,154 @@
-import { CameraView, useCameraPermissions } from "expo-camera";
-import { useEffect, useRef, useState } from "react";
-import {
-    ActivityIndicator,
-    Alert,
-    Button,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
-import { useTranslation } from "../context/LanguageContext";
-import { analyzeWheatPhoto, type WheatDiseaseAnalysis } from "../services/wheatDetectionLocal";
-
-type AiBootState = { kind: "ready" };
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import Constants from 'expo-constants';
+import { ActivityIndicator, Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function CameraScreen() {
-  const cameraRef = useRef<CameraView | null>(null);
-  const { t, language } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
-  const [photo, setPhoto] = useState<string | null>(null);
+  const router = useRouter();
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(true);
-  const [boot, setBoot] = useState<AiBootState>({ kind: "ready" });
-  const [analyzing, setAnalyzing] = useState(false);
-  const [result, setResult] = useState<WheatDiseaseAnalysis | null>(null);
-
-  useEffect(() => {
-    setBoot({ kind: "ready" }); // Local model always ready
-  }, []);
-
-  const takePicture = async () => {
-    const cam = cameraRef.current as unknown as {
-      takePictureAsync: (o?: object) => Promise<{ uri: string; base64?: string }>;
-    } | null;
-    if (!cam?.takePictureAsync) return;
-
-    try {
-      const data = await cam.takePictureAsync({ quality: 0.85, base64: true });
-      setPhoto(data.uri);
-      setPhotoBase64(data.base64 || null);
-      setCameraActive(false);
-      setResult(null);
-    } catch (error) {
-      console.warn(error);
-      Alert.alert(t("camErrorTitle"), t("camErrorTakePicture"));
-    }
-  };
-
-  const resetCamera = () => {
-    setPhoto(null);
-    setPhotoBase64(null);
-    setCameraActive(true);
-    setResult(null);
-  };
-
-  const analyzeDisease = async () => {
-    if (!photoBase64) {
-      Alert.alert(t("camErrorTitle"), t("camNoPhoto"));
-      return;
-    }
-
-    setAnalyzing(true);
-    try {
-      const out = await analyzeWheatPhoto(photoBase64, language);
-      setResult(out);
-    } catch (err) {
-      console.warn(err);
-      Alert.alert(t("camInferenceFail"), err instanceof Error ? err.message : String(err));
-    } finally {
-      setAnalyzing(false);
-    }
-  };
-
-  const statusLine = (): string => {
-    return t("camAiReadyHint");
-  };
+  const [loading, setLoading] = useState(false);
+  const cameraRef = useRef<any>(null);
 
   if (!permission) return <View />;
 
   if (!permission.granted) {
     return (
       <View style={styles.container}>
-        <Text style={styles.message}>{t("camNeedPermission")}</Text>
-        <Button onPress={requestPermission} title={t("camGrantPermission")} />
+        <Text style={styles.message}>We need your permission to show the camera</Text>
+        <TouchableOpacity onPress={requestPermission} style={styles.permissionButton}>
+          <Text style={styles.buttonText}>Grant Permission</Text>
+        </TouchableOpacity>
       </View>
     );
   }
+
+  const takePicture = async () => {
+    if (!cameraRef.current?.takePictureAsync) {
+      Alert.alert('Error', 'Camera is not ready.');
+      return;
+    }
+
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.7, base64: true });
+      setPhotoUri(photo.uri ?? null);
+      setPhotoBase64(photo.base64 ?? null);
+      setCameraActive(false);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to take picture. Please try again.');
+    }
+  };
+
+  const resetCamera = () => {
+    setPhotoUri(null);
+    setPhotoBase64(null);
+    setCameraActive(true);
+  };
+
+  const analyzeDisease = async () => {
+    if (!photoBase64) {
+      Alert.alert('Analysis Error', 'No photo available. Please retake the picture.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const hostUri = Constants.expoConfig?.hostUri;
+      const ip = hostUri ? hostUri.split(':')[0] : '192.168.100.40';
+      const BACKEND_URL = `http://${ip}:3000/api/analyze`;
+
+      const response = await fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: photoBase64 }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status}`);
+      }
+
+      const result = await response.json();
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to analyze disease');
+      }
+
+      const confidencePct = (result.confidence * 100).toFixed(1);
+      const topLine = result.top_predictions?.length
+        ? result.top_predictions
+            .slice(0, 3)
+            .map((p: { disease_name: string; confidence: number }) =>
+              `${p.disease_name}: ${(p.confidence * 100).toFixed(1)}%`
+            )
+            .join('\n')
+        : `${result.disease_name}: ${confidencePct}%`;
+
+      if (result.disease_id === 'healthy') {
+        Alert.alert('Analysis Result', `Your plant looks healthy!\n\n${topLine}`);
+      } else {
+        Alert.alert(
+          'Analysis Result',
+          `Detected: ${result.disease_name}\nConfidence: ${confidencePct}%\n\nTop matches:\n${topLine}`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'View Treatment',
+              onPress: () => router.push(`/crop-doctor/cotton/${result.disease_id}`),
+            },
+          ]
+        );
+      }
+      
+    } catch (error: any) {
+      const message = String(error?.message ?? 'Failed to perform analysis.');
+      Alert.alert('Analysis Error', message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
       {cameraActive ? (
         <CameraView style={styles.camera} facing="back" ref={cameraRef}>
           <View style={styles.buttonContainer}>
-            <TouchableOpacity style={styles.captureButton} onPress={() => takePicture()}>
+            <TouchableOpacity style={styles.captureButton} onPress={takePicture}>
               <View style={styles.captureButtonInner} />
             </TouchableOpacity>
           </View>
         </CameraView>
       ) : (
-        <ScrollView contentContainerStyle={styles.previewScroll} showsVerticalScrollIndicator={false}>
-          {photo ? (
-            <Image source={{ uri: photo }} style={styles.previewImage} />
-          ) : (
-            <Text style={styles.message}>{t("camNoPhoto")}</Text>
-          )}
-
-          <Text style={styles.statusText}>{statusLine()}</Text>
-
-          {result && (
-            <View style={styles.resultBox}>
-              <Text style={styles.resultTitle}>{t("camAiResultTitle")}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camLikelyCrop")}</Text>
-              <Text style={styles.fieldValue}>{result.crop}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camDiseaseLabel")}</Text>
-              <Text style={styles.fieldValue}>{result.diseaseOrCondition}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camSeverityLabel")}</Text>
-              <Text style={styles.fieldValue}>{result.severity}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camSymptomsLabel")}</Text>
-              <Text style={styles.fieldBody}>{result.visibleSymptoms}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camActionsLabel")}</Text>
-              {result.farmerActions.map((line, idx) => (
-                <Text key={idx} style={styles.bullet}>
-                  • {line}
-                </Text>
-              ))}
-
-              <Text style={styles.fieldLabel}>{t("camPreventLabel")}</Text>
-              <Text style={styles.fieldBody}>{result.preventiveNotes}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camConsultLabel")}</Text>
-              <Text style={styles.fieldBody}>{result.whenToConsultExpert}</Text>
-
-              <Text style={styles.fieldLabel}>{t("camAiConfidenceLabel")}</Text>
-              <Text style={styles.confidence}>{result.confidenceNote}</Text>
-
-              <Text style={styles.disclaimer}>{t("camAdviceOnly")}</Text>
-            </View>
-          )}
-
+        <View style={styles.previewContainer}>
+          <Image source={{ uri: photoUri || undefined }} style={styles.previewImage} />
           <View style={styles.previewButtons}>
             <TouchableOpacity style={styles.retakeButton} onPress={resetCamera}>
-              <Text style={styles.buttonText}>{t("camRetake")}</Text>
+              <Text style={styles.buttonText}>Retake</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.analyzeButton, analyzing && styles.buttonDisabled]}
-              onPress={() => analyzeDisease()}
-              disabled={analyzing}
-            >
-              {analyzing ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.buttonText}>{t("camAnalyze")}</Text>
-              )}
+            <TouchableOpacity style={styles.analyzeButton} onPress={analyzeDisease} disabled={loading}>
+              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Analyze Disease</Text>}
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", backgroundColor: "black" },
-  previewScroll: { paddingBottom: 32, alignItems: "center" },
-  message: { textAlign: "center", paddingBottom: 10, color: "white", paddingHorizontal: 16 },
+  container: { flex: 1, justifyContent: 'center', backgroundColor: 'black' },
+  message: { textAlign: 'center', paddingBottom: 10, color: 'white' },
+  permissionButton: { alignSelf: 'center', backgroundColor: '#1B5E20', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 8 },
   camera: { flex: 1 },
-  buttonContainer: {
-    flex: 1,
-    backgroundColor: "transparent",
-    flexDirection: "row",
-    justifyContent: "center",
-    marginBottom: 30,
-  },
-  captureButton: { alignSelf: "flex-end", alignItems: "center", marginBottom: 20 },
-  captureButtonInner: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: "white",
-    borderWidth: 5,
-    borderColor: "#ddd",
-  },
-  previewImage: {
-    width: "100%",
-    minHeight: 280,
-    maxHeight: 360,
-    resizeMode: "contain",
-    marginTop: 24,
-    borderRadius: 12,
-  },
-  previewButtons: { flexDirection: "row", justifyContent: "space-around", width: "100%", marginTop: 20 },
-  retakeButton: { backgroundColor: "#555", paddingVertical: 14, paddingHorizontal: 28, borderRadius: 12 },
-  analyzeButton: {
-    backgroundColor: "#1B5E20",
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 12,
-    minWidth: 140,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonDisabled: { opacity: 0.65 },
-  buttonText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  statusText: { color: "#ccc", marginTop: 14, paddingHorizontal: 20, fontSize: 13, textAlign: "center" },
-  resultBox: {
-    width: "92%",
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: "#1a1f1d",
-    borderWidth: 1,
-    borderColor: "#2E7D32",
-  },
-  resultTitle: { color: "#A5D6A7", fontSize: 12, fontWeight: "800", textTransform: "uppercase", marginBottom: 12 },
-  fieldLabel: { color: "#9E9E9E", fontSize: 11, fontWeight: "800", textTransform: "uppercase", marginTop: 10 },
-  fieldValue: { color: "#FFF", fontSize: 17, fontWeight: "700", marginTop: 4 },
-  fieldBody: { color: "#ECEFF1", fontSize: 14, marginTop: 4, lineHeight: 20 },
-  bullet: { color: "#ECEFF1", fontSize: 14, marginTop: 4, marginLeft: 4, lineHeight: 20 },
-  confidence: { color: "#FBC02D", fontSize: 14, marginTop: 6, fontWeight: "600", lineHeight: 20 },
-  disclaimer: { color: "#78909C", fontSize: 11, marginTop: 16, fontStyle: "italic", textAlign: "center" },
+  buttonContainer: { flex: 1, justifyContent: 'flex-end', marginBottom: 30 },
+  captureButton: { alignSelf: 'center', marginBottom: 20 },
+  captureButtonInner: { width: 70, height: 70, borderRadius: 35, backgroundColor: 'white', borderWidth: 5, borderColor: '#ddd' },
+  previewContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'black' },
+  previewImage: { width: '100%', height: '80%', resizeMode: 'contain' },
+  previewButtons: { flexDirection: 'row', justifyContent: 'space-around', width: '100%', marginTop: 20 },
+  retakeButton: { backgroundColor: '#888', paddingVertical: 12, paddingHorizontal: 25, borderRadius: 10 },
+  analyzeButton: { backgroundColor: '#1B5E20', paddingVertical: 12, paddingHorizontal: 25, borderRadius: 10 },
+  buttonText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
 });

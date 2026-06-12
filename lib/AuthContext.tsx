@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  addDoc,
-  collection,
+    addDoc,
+    collection,
+    doc,
+    getDoc,
+    serverTimestamp,
+    setDoc,
+    updateDoc,
 } from "firebase/firestore";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { db } from "../firebase";
@@ -19,6 +19,8 @@ type AuthContextType = {
   register: (cnic: string, password: string) => Promise<boolean>;
   guestLogin: () => Promise<void>;
   logout: () => Promise<void>;
+  storeProfileInFirebase: (cnic: string, profile: { name?: string }) => Promise<void>;
+  getProfileFromFirebase: (cnic: string) => Promise<{ name?: string } | null>;
 };
 
 const SESSION_KEY = "auth_session_v1";
@@ -39,6 +41,82 @@ async function getLocalUsers(): Promise<Record<string, string>> {
     return {};
   } catch {
     return {};
+  }
+}
+
+async function storeSessionInFirebase(cnic: string): Promise<void> {
+  try {
+    const sessionRef = doc(db, "user_sessions", cnic);
+    await setDoc(sessionRef, {
+      cnic,
+      lastLoginAt: serverTimestamp(),
+      deviceInfo: {
+        platform: "mobile_app",
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (e) {
+    // Silently fail for Firebase session storage
+    console.warn("[auth] Firebase session storage failed:", e);
+  }
+}
+
+async function getSessionFromFirebase(cnic: string): Promise<any> {
+  try {
+    const sessionRef = doc(db, "user_sessions", cnic);
+    const sessionSnap = await getDoc(sessionRef);
+    if (sessionSnap.exists()) {
+      return sessionSnap.data();
+    }
+  } catch (e) {
+    console.warn("[auth] Firebase session retrieval failed:", e);
+  }
+  return null;
+}
+
+async function storeProfileInFirebase(cnic: string, profile: { name?: string }): Promise<void> {
+  try {
+    const profileRef = doc(db, "user_profiles", cnic);
+    await setDoc(profileRef, {
+      cnic,
+      ...profile,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (e) {
+    console.warn("[auth] Firebase profile storage failed:", e);
+  }
+}
+
+async function getProfileFromFirebase(cnic: string): Promise<{ name?: string } | null> {
+  try {
+    const profileRef = doc(db, "user_profiles", cnic);
+    const profileSnap = await getDoc(profileRef);
+    if (profileSnap.exists()) {
+      const data = profileSnap.data();
+      return { name: data.name };
+    }
+  } catch (e) {
+    console.warn("[auth] Firebase profile retrieval failed:", e);
+  }
+  return null;
+}
+
+function isPermissionDeniedError(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    (value as any).code === "permission-denied"
+  );
+}
+
+async function tryAddLoginEvent(data: Record<string, unknown>): Promise<void> {
+  try {
+    await addDoc(collection(db, "login_events"), data);
+  } catch (e) {
+    if (!isPermissionDeniedError(e)) {
+      console.warn("[auth] login event save failed:", e);
+    }
   }
 }
 
@@ -81,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userRef = doc(db, "user_accounts", cleanCnic);
       const userSnap = await getDoc(userRef);
       if (!userSnap.exists()) {
-        await addDoc(collection(db, "login_events"), {
+        await tryAddLoginEvent({
           cnic: cleanCnic,
           event: "login_failed_user_not_found",
           createdAt: serverTimestamp(),
@@ -90,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         const data = userSnap.data() as { password?: string };
         if (data.password !== cleanPassword) {
-          await addDoc(collection(db, "login_events"), {
+          await tryAddLoginEvent({
             cnic: cleanCnic,
             event: "login_failed_wrong_password",
             createdAt: serverTimestamp(),
@@ -101,7 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             lastLoginAt: serverTimestamp(),
           });
 
-          await addDoc(collection(db, "login_events"), {
+          await tryAddLoginEvent({
             cnic: cleanCnic,
             event: "login_success",
             createdAt: serverTimestamp(),
@@ -122,6 +200,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ cnic: cleanCnic }));
     setCurrentCnic(cleanCnic);
     setIsAuthenticated(true);
+
+    // Also store session in Firebase for long-term records
+    await storeSessionInFirebase(cleanCnic);
+
     return true;
   };
 
@@ -154,38 +236,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(localUsers));
 
     if (remoteRegistered) {
-      try {
-        await addDoc(collection(db, "login_events"), {
-          cnic: cleanCnic,
-          event: "register_success",
-          createdAt: serverTimestamp(),
-          source: "mobile_app",
-        });
-      } catch (e) {
-        console.warn("[auth] register event save failed:", e);
-      }
+      await tryAddLoginEvent({
+        cnic: cleanCnic,
+        event: "register_success",
+        createdAt: serverTimestamp(),
+        source: "mobile_app",
+      });
     }
 
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ cnic: cleanCnic }));
     setCurrentCnic(cleanCnic);
     setIsAuthenticated(true);
+
+    // Also store session in Firebase for long-term records
+    await storeSessionInFirebase(cleanCnic);
+
     return true;
   };
 
   const guestLogin = async () => {
-    try {
-      await addDoc(collection(db, "login_events"), {
-        cnic: "guest",
-        event: "guest_login",
-        createdAt: serverTimestamp(),
-        source: "mobile_app",
-      });
-    } catch (e) {
-      console.warn("[auth] guest log save failed:", e);
-    }
+    await tryAddLoginEvent({
+      cnic: "guest",
+      event: "guest_login",
+      createdAt: serverTimestamp(),
+      source: "mobile_app",
+    });
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ cnic: "guest" }));
     setCurrentCnic("guest");
     setIsAuthenticated(true);
+
+    // Also store session in Firebase for long-term records
+    await storeSessionInFirebase("guest");
   };
 
   const logout = async () => {
@@ -203,6 +284,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       register,
       guestLogin,
       logout,
+      storeProfileInFirebase,
+      getProfileFromFirebase,
     }),
     [isAuthenticated, isLoading, currentCnic]
   );

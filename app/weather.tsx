@@ -1,20 +1,20 @@
-import { collection, getDocs } from "firebase/firestore";
-import * as Location from "expo-location";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Location from "expo-location";
+import { collection, onSnapshot } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    FlatList,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { TranslationKey } from "../constants/translation";
-import { db } from "../firebase";
 import { useTranslation } from "../context/LanguageContext";
+import { db } from "../firebase";
 
 type WeatherTipDoc = {
   id?: number;
@@ -111,24 +111,23 @@ export default function Weather() {
   );
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const snap = await getDocs(collection(db, "weather_tips"));
+    const unsubscribe = onSnapshot(
+      collection(db, "weather_tips"),
+      (snap) => {
         const data = snap.docs.map((d) => d.data() as WeatherTipDoc);
         data.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
         const withPoints = data.filter((x) => Array.isArray(x.points) && x.points.length > 0);
-        if (alive) setRemote(withPoints);
-      } catch (e) {
-        console.warn("weather_tips fetch:", e);
-        if (alive) setRemote([]);
-      } finally {
-        if (alive) setLoadingTips(false);
+        setRemote(withPoints);
+        setLoadingTips(false);
+      },
+      (error) => {
+        console.warn("weather_tips snapshot error:", error);
+        setRemote([]);
+        setLoadingTips(false);
       }
-    })();
-    return () => {
-      alive = false;
-    };
+    );
+
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
