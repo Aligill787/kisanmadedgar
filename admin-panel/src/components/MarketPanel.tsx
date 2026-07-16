@@ -15,7 +15,7 @@ export default function MarketPanel() {
   const fetchMarketData = async () => {
     try {
       const querySnapshot = await getDocs(collection(db, 'market_prices'));
-      const data = querySnapshot.docs.map(doc => ({ docId: doc.id, ...doc.data() }));
+      const data = querySnapshot.docs.map(doc => ({ docId: doc.id, ...doc.data() })) as any[];
       setMarketData(data.sort((a, b) => a.id - b.id));
       setLoading(false);
     } catch (error) {
@@ -30,7 +30,7 @@ export default function MarketPanel() {
   };
 
   const handleInputChange = (field: string, value: string) => {
-    setEditingData(prev => ({
+    setEditingData((prev: any) => ({
       ...prev,
       [field]: value
     }));

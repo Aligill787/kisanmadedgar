@@ -53,16 +53,14 @@ export const cropUrdu: Record<CropName, string> = {
 const DEFAULT_MARKET: Disease["marketAvailability"] = {
   cities: ["Lahore", "Multan", "Faisalabad", "Karachi", "Peshawar"],
   shops: [
-    "Hall Road & Bund Road pesticide rows (Lahore)",
-    "Nishtar Chowk / Abdali Road agri market (Multan)",
-    "Jhang Road & Susan Road input dealers (Faisalabad)",
-    "Super Highway & Malir agri chemical zone (Karachi)",
-    "Dalazak Road & Ring Road sprayer shops (Peshawar)",
+    "Lasani Agro Services & Zafar Brothers, G.T. Road near Shahdara Moor, Lahore",
+    "Agricides (Pvt) Ltd, Chauburji Shopping Centre, Multan Road, Lahore",
+    "Vehari Road & Khanewal Road agri chemical dealers, Multan",
+    "Rana Zari Corporation, New Sabzi Mandi, Sadhar, Jhang Road, Faisalabad",
+    "Five Star Agro Chemicals & Royal Agro Chemicals, Old Sabzi Mandi area, Karachi",
+    "Farmisto Chemicals & Swat Agro Chemicals, Deans Trade Centre, Saddar Road, Peshawar",
   ],
-  onlineLinks: [
-    "https://www.daraz.pk",
-    "https://www.agriupdate.pk",
-  ],
+  onlineLinks: [],
 };
 
 function briefFrom(symptoms: string[]): string {

@@ -21,19 +21,38 @@ type CropDoc = {
   yield?: string;
   tip?: string;
   infoTitle?: string;
+  infoTitleUrdu?: string;
   intro?: string;
+  introUrdu?: string;
   basicInfo?: { englishName?: string; urduName?: string; scientificName?: string; family?: string };
   importance?: string[];
+  importanceUrdu?: string[];
+  importanceTitle?: string;
+  importanceTitleUrdu?: string;
   climate?: string[];
+  climateUrdu?: string[];
   soil?: string[];
+  soilUrdu?: string[];
   stages?: string[];
+  stagesUrdu?: string[];
+  stagesTitle?: string;
+  stagesTitleUrdu?: string;
   sowingTime?: string;
+  sowingTimeUrdu?: string;
   harvestingTime?: string;
+  harvestingTimeUrdu?: string;
   commonDiseases?: string[];
+  commonDiseasesUrdu?: string[];
   uses?: string[];
+  usesUrdu?: string[];
   nutrition?: string[];
+  nutritionUrdu?: string[];
   productionAreas?: string[];
+  productionAreasUrdu?: string[];
+  productionTitle?: string;
+  productionTitleUrdu?: string;
   productionNote?: string;
+  productionNoteUrdu?: string;
 };
 
 function cropKey(
@@ -43,8 +62,69 @@ function cropKey(
   return `crop_${id}_${part}` as TranslationKey;
 }
 
+function getCropDetailKey(id: CropId, key: string): TranslationKey {
+  if (id === "r1") {
+    const map: Record<string, string> = {
+      infoTitle: "wheatInfoTitle",
+      intro: "wheatIntro",
+      englishNameValue: "wheatEnglishNameValue",
+      urduNameValue: "wheatUrduNameValue",
+      scientificNameValue: "wheatScientificNameValue",
+      familyValue: "wheatFamilyValue",
+      importanceTitle: "wheatImportanceTitle",
+      importance1: "wheatImportance1",
+      importance2: "wheatImportance2",
+      importance3: "wheatImportance3",
+      importance4: "wheatImportance4",
+      climateTitle: "wheatClimateTitle",
+      climate1: "wheatClimate1",
+      climate2: "wheatClimate2",
+      climate3: "wheatClimate3",
+      soilTitle: "wheatSoilTitle",
+      soil1: "wheatSoil1",
+      soil2: "wheatSoil2",
+      soil3: "wheatSoil3",
+      stagesTitle: "wheatStagesTitle",
+      stage1: "wheatStage1",
+      stage2: "wheatStage2",
+      stage3: "wheatStage3",
+      stage4: "wheatStage4",
+      stage5: "wheatStage5",
+      stage6: "wheatStage6",
+      sowingTitle: "wheatSowingTitle",
+      sowingValue: "wheatSowingValue",
+      harvestTitle: "wheatHarvestTitle",
+      harvestValue: "wheatHarvestValue",
+      diseaseTitle: "wheatDiseaseTitle",
+      disease1: "wheatDisease1",
+      disease2: "wheatDisease2",
+      disease3: "wheatDisease3",
+      usesTitle: "wheatUsesTitle",
+      use1: "wheatUse1",
+      use2: "wheatUse2",
+      use3: "wheatUse3",
+      use4: "wheatUse4",
+      nutritionTitle: "wheatNutritionTitle",
+      nutritionIntro: "wheatNutritionIntro",
+      nutrition1: "wheatNutrition1",
+      nutrition2: "wheatNutrition2",
+      nutrition3: "wheatNutrition3",
+      nutrition4: "wheatNutrition4",
+      nutrition5: "wheatNutrition5",
+      productionTitle: "wheatProductionTitle",
+      productionIntro: "wheatProductionIntro",
+      production1: "wheatProduction1",
+      production2: "wheatProduction2",
+      production3: "wheatProduction3",
+      productionNote: "wheatProductionNote"
+    };
+    return (map[key] || key) as TranslationKey;
+  }
+  return `crop_${id}_${key}` as TranslationKey;
+}
+
 export default function CropDetailScreen() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const params = useLocalSearchParams<{ id?: string }>();
   const routeId = String(params.id || "");
   const [remoteCrop, setRemoteCrop] = useState<CropDoc | null>(null);
@@ -75,6 +155,21 @@ export default function CropDetailScreen() {
   }, [routeId]);
 
   const isValid = !!remoteCrop || !!fallbackId;
+  const isUrdu = language === "ur";
+
+  // Resolve remote crop bilingual fields
+  const displayIntro = isUrdu ? remoteCrop?.introUrdu || remoteCrop?.intro : remoteCrop?.intro;
+  const displayImportance = isUrdu ? remoteCrop?.importanceUrdu || remoteCrop?.importance : remoteCrop?.importance;
+  const displayClimate = isUrdu ? remoteCrop?.climateUrdu || remoteCrop?.climate : remoteCrop?.climate;
+  const displaySoil = isUrdu ? remoteCrop?.soilUrdu || remoteCrop?.soil : remoteCrop?.soil;
+  const displayStages = isUrdu ? remoteCrop?.stagesUrdu || remoteCrop?.stages : remoteCrop?.stages;
+  const displaySowingTime = isUrdu ? remoteCrop?.sowingTimeUrdu || remoteCrop?.sowingTime : remoteCrop?.sowingTime;
+  const displayHarvestingTime = isUrdu ? remoteCrop?.harvestingTimeUrdu || remoteCrop?.harvestingTime : remoteCrop?.harvestingTime;
+  const displayCommonDiseases = isUrdu ? remoteCrop?.commonDiseasesUrdu || remoteCrop?.commonDiseases : remoteCrop?.commonDiseases;
+  const displayUses = isUrdu ? remoteCrop?.usesUrdu || remoteCrop?.uses : remoteCrop?.uses;
+  const displayNutrition = isUrdu ? remoteCrop?.nutritionUrdu || remoteCrop?.nutrition : remoteCrop?.nutrition;
+  const displayProductionAreas = isUrdu ? remoteCrop?.productionAreasUrdu || remoteCrop?.productionAreas : remoteCrop?.productionAreas;
+  const displayProductionNote = isUrdu ? remoteCrop?.productionNoteUrdu || remoteCrop?.productionNote : remoteCrop?.productionNote;
 
   if (!isValid) {
     return (
@@ -96,146 +191,158 @@ export default function CropDetailScreen() {
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {loading ? (
-          <Text style={styles.paragraph}>Loading crop details...</Text>
+          <Text style={[styles.paragraph, isUrdu && styles.urduText]}>Loading crop details...</Text>
         ) : remoteCrop ? (
           remoteCrop.basicInfo || remoteCrop.importance || remoteCrop.stages ? (
             <View style={styles.card}>
-              <Text style={styles.name}>{remoteCrop.infoTitle || remoteCrop.name || t("titleCrop")}</Text>
-              {remoteCrop.intro ? <Text style={styles.paragraph}>{remoteCrop.intro}</Text> : null}
+              <Text style={[styles.name, isUrdu && styles.urduText]}>
+                {isUrdu
+                  ? (remoteCrop.infoTitleUrdu || remoteCrop.name || t("titleCrop"))
+                  : (remoteCrop.infoTitle || remoteCrop.name || t("titleCrop"))}
+              </Text>
+              {displayIntro ? <Text style={[styles.paragraph, isUrdu && styles.urduText]}>{displayIntro}</Text> : null}
 
               {remoteCrop.basicInfo ? (
                 <>
-                  <SectionTitle title={t("wheatBasicTitle")} />
-                  <Row label={t("wheatEnglishName")} value={remoteCrop.basicInfo.englishName || "-"} />
-                  <Row label={t("wheatUrduName")} value={remoteCrop.basicInfo.urduName || "-"} />
-                  <Row label={t("wheatScientificName")} value={remoteCrop.basicInfo.scientificName || "-"} />
-                  <Row label={t("wheatFamily")} value={remoteCrop.basicInfo.family || "-"} />
+                  <SectionTitle title={t("wheatBasicTitle")} isUrdu={isUrdu} />
+                  <Row label={t("wheatEnglishName")} value={remoteCrop.basicInfo.englishName || "-"} isUrdu={isUrdu} />
+                  <Row label={t("wheatUrduName")} value={remoteCrop.basicInfo.urduName || "-"} isUrdu={isUrdu} />
+                  <Row label={t("wheatScientificName")} value={remoteCrop.basicInfo.scientificName || "-"} isUrdu={isUrdu} />
+                  <Row label={t("wheatFamily")} value={remoteCrop.basicInfo.family || "-"} isUrdu={isUrdu} />
                 </>
               ) : null}
 
-              <RenderList title={t("wheatImportanceTitle")} items={remoteCrop.importance} />
-              <RenderList title={t("wheatClimateTitle")} items={remoteCrop.climate} />
-              <RenderList title={t("wheatSoilTitle")} items={remoteCrop.soil} />
-              <RenderList title={t("wheatStagesTitle")} items={remoteCrop.stages} numbered />
+              <RenderList title={isUrdu ? (remoteCrop.importanceTitleUrdu || t(getCropDetailKey(fallbackId || "r1", "importanceTitle"))) : (remoteCrop.importanceTitle || t(getCropDetailKey(fallbackId || "r1", "importanceTitle")))} items={displayImportance} isUrdu={isUrdu} />
+              <RenderList title={t("wheatClimateTitle")} items={displayClimate} isUrdu={isUrdu} />
+              <RenderList title={t("wheatSoilTitle")} items={displaySoil} isUrdu={isUrdu} />
+              <RenderList title={isUrdu ? (remoteCrop.stagesTitleUrdu || t(getCropDetailKey(fallbackId || "r1", "stagesTitle"))) : (remoteCrop.stagesTitle || t(getCropDetailKey(fallbackId || "r1", "stagesTitle")))} items={displayStages} numbered isUrdu={isUrdu} />
 
-              {remoteCrop.sowingTime ? (
+              {displaySowingTime ? (
                 <>
-                  <SectionTitle title={t("wheatSowingTitle")} />
-                  <Bullet text={remoteCrop.sowingTime} />
+                  <SectionTitle title={t("wheatSowingTitle")} isUrdu={isUrdu} />
+                  <Bullet text={displaySowingTime} isUrdu={isUrdu} />
                 </>
               ) : null}
 
-              {remoteCrop.harvestingTime ? (
+              {displayHarvestingTime ? (
                 <>
-                  <SectionTitle title={t("wheatHarvestTitle")} />
-                  <Bullet text={remoteCrop.harvestingTime} />
+                  <SectionTitle title={t("wheatHarvestTitle")} isUrdu={isUrdu} />
+                  <Bullet text={displayHarvestingTime} isUrdu={isUrdu} />
                 </>
               ) : null}
 
-              <RenderList title={t("wheatDiseaseTitle")} items={remoteCrop.commonDiseases} />
-              <RenderList title={t("wheatUsesTitle")} items={remoteCrop.uses} />
-              <RenderList title={t("wheatNutritionTitle")} items={remoteCrop.nutrition} />
+              <RenderList title={isUrdu ? (remoteCrop.commonDiseasesUrdu?.[0] ? "عام بیماریاں" : t(getCropDetailKey(fallbackId || "r1", "diseaseTitle"))) : t(getCropDetailKey(fallbackId || "r1", "diseaseTitle"))} items={displayCommonDiseases} isUrdu={isUrdu} />
+              <RenderList title={isUrdu ? (remoteCrop.usesUrdu?.[0] ? "استعمالات" : t(getCropDetailKey(fallbackId || "r1", "usesTitle"))) : t(getCropDetailKey(fallbackId || "r1", "usesTitle"))} items={displayUses} isUrdu={isUrdu} />
+              <RenderList title={t("wheatNutritionTitle")} items={displayNutrition} isUrdu={isUrdu} />
 
-              {remoteCrop.productionAreas?.length ? (
+              {displayProductionAreas?.length ? (
                 <>
-                  <SectionTitle title={t("wheatProductionTitle")} />
-                  {remoteCrop.productionAreas.map((item, index) => (
-                    <Bullet key={`${item}_${index}`} text={item} />
+                  <SectionTitle title={isUrdu ? (remoteCrop.productionTitleUrdu || t(getCropDetailKey(fallbackId || "r1", "productionTitle"))) : t(getCropDetailKey(fallbackId || "r1", "productionTitle"))} isUrdu={isUrdu} />
+                  {displayProductionAreas.map((item, index) => (
+                    <Bullet key={`${item}_${index}`} text={item} isUrdu={isUrdu} />
                   ))}
-                  {remoteCrop.productionNote ? <Text style={styles.note}>{remoteCrop.productionNote}</Text> : null}
+                  {displayProductionNote ? <Text style={[styles.note, isUrdu && styles.urduText]}>{displayProductionNote}</Text> : null}
                 </>
               ) : null}
             </View>
           ) : (
             <View style={styles.card}>
-              <Text style={styles.name}>{remoteCrop.name || t("titleCrop")}</Text>
-              <Row label={`📅 ${t("cropLabelPlanting")}`} value={remoteCrop.time || "-"} />
-              <Row label={`💧 ${t("cropLabelWater")}`} value={remoteCrop.water || "-"} />
-              <Row label={`🧪 ${t("cropLabelFertilizer")}`} value={remoteCrop.fertilizer || "-"} />
-              <Row label={`🦠 ${t("cropLabelDiseases")}`} value={remoteCrop.diseases || "-"} />
-              <Row label={`📊 ${t("cropLabelYield")}`} value={remoteCrop.yield || "-"} />
-              <Row label={`💡 ${t("cropLabelTip")}`} value={remoteCrop.tip || "-"} />
+              <Text style={[styles.name, isUrdu && styles.urduText]}>{remoteCrop.name || t("titleCrop")}</Text>
+              <Row label={`📅 ${t("cropLabelPlanting")}`} value={remoteCrop.time || "-"} isUrdu={isUrdu} />
+              <Row label={`💧 ${t("cropLabelWater")}`} value={remoteCrop.water || "-"} isUrdu={isUrdu} />
+              <Row label={`🧪 ${t("cropLabelFertilizer")}`} value={remoteCrop.fertilizer || "-"} isUrdu={isUrdu} />
+              <Row label={`🦠 ${t("cropLabelDiseases")}`} value={remoteCrop.diseases || "-"} isUrdu={isUrdu} />
+              <Row label={`📊 ${t("cropLabelYield")}`} value={remoteCrop.yield || "-"} isUrdu={isUrdu} />
+              <Row label={`💡 ${t("cropLabelTip")}`} value={remoteCrop.tip || "-"} isUrdu={isUrdu} />
             </View>
           )
-        ) : fallbackId === "r1" ? (
+        ) : fallbackId ? (
           <View style={styles.card}>
-            <Text style={styles.name}>{t("wheatInfoTitle")}</Text>
-            <Text style={styles.paragraph}>{t("wheatIntro")}</Text>
+            <Text style={[styles.name, isUrdu && styles.urduText]}>
+              {t(getCropDetailKey(fallbackId, "infoTitle"))}
+            </Text>
+            <Text style={[styles.paragraph, isUrdu && styles.urduText]}>
+              {t(getCropDetailKey(fallbackId, "intro"))}
+            </Text>
 
-            <SectionTitle title={t("wheatBasicTitle")} />
-            <Row label={t("wheatEnglishName")} value={t("wheatEnglishNameValue")} />
-            <Row label={t("wheatUrduName")} value={t("wheatUrduNameValue")} />
-            <Row label={t("wheatScientificName")} value={t("wheatScientificNameValue")} />
-            <Row label={t("wheatFamily")} value={t("wheatFamilyValue")} />
+            <SectionTitle title={t("wheatBasicTitle")} isUrdu={isUrdu} />
+            <Row label={t("wheatEnglishName")} value={t(getCropDetailKey(fallbackId, "englishNameValue"))} isUrdu={isUrdu} />
+            <Row label={t("wheatUrduName")} value={t(getCropDetailKey(fallbackId, "urduNameValue"))} isUrdu={isUrdu} />
+            <Row label={t("wheatScientificName")} value={t(getCropDetailKey(fallbackId, "scientificNameValue"))} isUrdu={isUrdu} />
+            <Row label={t("wheatFamily")} value={t(getCropDetailKey(fallbackId, "familyValue"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatImportanceTitle")} />
-            <Bullet text={t("wheatImportance1")} />
-            <Bullet text={t("wheatImportance2")} />
-            <Bullet text={t("wheatImportance3")} />
-            <Bullet text={t("wheatImportance4")} />
+            <SectionTitle title={t(getCropDetailKey(fallbackId, "importanceTitle"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "importance1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "importance2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "importance3"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "importance4"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatClimateTitle")} />
-            <Bullet text={t("wheatClimate1")} />
-            <Bullet text={t("wheatClimate2")} />
-            <Bullet text={t("wheatClimate3")} />
+            <SectionTitle title={t("wheatClimateTitle")} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "climate1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "climate2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "climate3"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatSoilTitle")} />
-            <Bullet text={t("wheatSoil1")} />
-            <Bullet text={t("wheatSoil2")} />
-            <Bullet text={t("wheatSoil3")} />
+            <SectionTitle title={t("wheatSoilTitle")} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "soil1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "soil2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "soil3"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatStagesTitle")} />
-            <Numbered text={t("wheatStage1")} index={1} />
-            <Numbered text={t("wheatStage2")} index={2} />
-            <Numbered text={t("wheatStage3")} index={3} />
-            <Numbered text={t("wheatStage4")} index={4} />
-            <Numbered text={t("wheatStage5")} index={5} />
-            <Numbered text={t("wheatStage6")} index={6} />
+            <SectionTitle title={t(getCropDetailKey(fallbackId, "stagesTitle"))} isUrdu={isUrdu} />
+            <Numbered text={t(getCropDetailKey(fallbackId, "stage1"))} index={1} isUrdu={isUrdu} />
+            <Numbered text={t(getCropDetailKey(fallbackId, "stage2"))} index={2} isUrdu={isUrdu} />
+            <Numbered text={t(getCropDetailKey(fallbackId, "stage3"))} index={3} isUrdu={isUrdu} />
+            <Numbered text={t(getCropDetailKey(fallbackId, "stage4"))} index={4} isUrdu={isUrdu} />
+            <Numbered text={t(getCropDetailKey(fallbackId, "stage5"))} index={5} isUrdu={isUrdu} />
+            <Numbered text={t(getCropDetailKey(fallbackId, "stage6"))} index={6} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatSowingTitle")} />
-            <Bullet text={t("wheatSowingValue")} />
+            <SectionTitle title={t("wheatSowingTitle")} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "sowingValue"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatHarvestTitle")} />
-            <Bullet text={t("wheatHarvestValue")} />
+            <SectionTitle title={t("wheatHarvestTitle")} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "harvestValue"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatDiseaseTitle")} />
-            <Bullet text={t("wheatDisease1")} />
-            <Bullet text={t("wheatDisease2")} />
-            <Bullet text={t("wheatDisease3")} />
+            <SectionTitle title={t(getCropDetailKey(fallbackId, "diseaseTitle"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "disease1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "disease2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "disease3"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatUsesTitle")} />
-            <Bullet text={t("wheatUse1")} />
-            <Bullet text={t("wheatUse2")} />
-            <Bullet text={t("wheatUse3")} />
-            <Bullet text={t("wheatUse4")} />
+            <SectionTitle title={t(getCropDetailKey(fallbackId, "usesTitle"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "use1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "use2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "use3"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "use4"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatNutritionTitle")} />
-            <Text style={styles.paragraph}>{t("wheatNutritionIntro")}</Text>
-            <Bullet text={t("wheatNutrition1")} />
-            <Bullet text={t("wheatNutrition2")} />
-            <Bullet text={t("wheatNutrition3")} />
-            <Bullet text={t("wheatNutrition4")} />
-            <Bullet text={t("wheatNutrition5")} />
+            <SectionTitle title={t("wheatNutritionTitle")} isUrdu={isUrdu} />
+            <Text style={[styles.paragraph, isUrdu && styles.urduText]}>
+              {t(getCropDetailKey(fallbackId, "nutritionIntro"))}
+            </Text>
+            <Bullet text={t(getCropDetailKey(fallbackId, "nutrition1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "nutrition2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "nutrition3"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "nutrition4"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "nutrition5"))} isUrdu={isUrdu} />
 
-            <SectionTitle title={t("wheatProductionTitle")} />
-            <Text style={styles.paragraph}>{t("wheatProductionIntro")}</Text>
-            <Bullet text={t("wheatProduction1")} />
-            <Bullet text={t("wheatProduction2")} />
-            <Bullet text={t("wheatProduction3")} />
-            <Text style={styles.note}>{t("wheatProductionNote")}</Text>
+            <SectionTitle title={t(getCropDetailKey(fallbackId, "productionTitle"))} isUrdu={isUrdu} />
+            <Text style={[styles.paragraph, isUrdu && styles.urduText]}>
+              {t(getCropDetailKey(fallbackId, "productionIntro"))}
+            </Text>
+            <Bullet text={t(getCropDetailKey(fallbackId, "production1"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "production2"))} isUrdu={isUrdu} />
+            <Bullet text={t(getCropDetailKey(fallbackId, "production3"))} isUrdu={isUrdu} />
+            <Text style={[styles.note, isUrdu && styles.urduText]}>{t(getCropDetailKey(fallbackId, "productionNote"))}</Text>
           </View>
         ) : (
           <View style={styles.card}>
-            <Text style={styles.name}>{fallbackId ? t(cropKey(fallbackId, "name")) : t("titleCrop")}</Text>
+            <Text style={[styles.name, isUrdu && styles.urduText]}>{fallbackId ? t(cropKey(fallbackId, "name")) : t("titleCrop")}</Text>
 
             {fallbackId ? (
               <>
-                <Row label={`📅 ${t("cropLabelPlanting")}`} value={t(cropKey(fallbackId, "time"))} />
-                <Row label={`💧 ${t("cropLabelWater")}`} value={t(cropKey(fallbackId, "water"))} />
-                <Row label={`🧪 ${t("cropLabelFertilizer")}`} value={t(cropKey(fallbackId, "fertilizer"))} />
-                <Row label={`🦠 ${t("cropLabelDiseases")}`} value={t(cropKey(fallbackId, "diseases"))} />
-                <Row label={`📊 ${t("cropLabelYield")}`} value={t(cropKey(fallbackId, "yield"))} />
-                <Row label={`💡 ${t("cropLabelTip")}`} value={t(cropKey(fallbackId, "tip"))} />
+                <Row label={`📅 ${t("cropLabelPlanting")}`} value={t(cropKey(fallbackId, "time"))} isUrdu={isUrdu} />
+                <Row label={`💧 ${t("cropLabelWater")}`} value={t(cropKey(fallbackId, "water"))} isUrdu={isUrdu} />
+                <Row label={`🧪 ${t("cropLabelFertilizer")}`} value={t(cropKey(fallbackId, "fertilizer"))} isUrdu={isUrdu} />
+                <Row label={`🦠 ${t("cropLabelDiseases")}`} value={t(cropKey(fallbackId, "diseases"))} isUrdu={isUrdu} />
+                <Row label={`📊 ${t("cropLabelYield")}`} value={t(cropKey(fallbackId, "yield"))} isUrdu={isUrdu} />
+                <Row label={`💡 ${t("cropLabelTip")}`} value={t(cropKey(fallbackId, "tip"))} isUrdu={isUrdu} />
               </>
             ) : null}
           </View>
@@ -245,45 +352,47 @@ export default function CropDetailScreen() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, isUrdu }: { label: string; value: string; isUrdu?: boolean }) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
+    <View style={[styles.row, isUrdu && { alignItems: "flex-end" }]}>
+      <Text style={[styles.label, isUrdu && styles.urduText]}>{label}</Text>
+      <Text style={[styles.value, isUrdu && styles.urduText]}>{value}</Text>
     </View>
   );
 }
 
-function SectionTitle({ title }: { title: string }) {
-  return <Text style={styles.sectionTitle}>{title}</Text>;
+function SectionTitle({ title, isUrdu }: { title: string; isUrdu?: boolean }) {
+  return <Text style={[styles.sectionTitle, isUrdu && styles.urduText]}>{title}</Text>;
 }
 
-function Bullet({ text }: { text: string }) {
-  return <Text style={styles.bullet}>• {text}</Text>;
+function Bullet({ text, isUrdu }: { text: string; isUrdu?: boolean }) {
+  return <Text style={[styles.bullet, isUrdu && styles.urduText]}>• {text}</Text>;
 }
 
-function Numbered({ text, index }: { text: string; index: number }) {
-  return <Text style={styles.bullet}>{index}. {text}</Text>;
+function Numbered({ text, index, isUrdu }: { text: string; index: number; isUrdu?: boolean }) {
+  return <Text style={[styles.bullet, isUrdu && styles.urduText]}>{index}. {text}</Text>;
 }
 
 function RenderList({
   title,
   items,
   numbered,
+  isUrdu,
 }: {
   title: string;
   items?: string[];
   numbered?: boolean;
+  isUrdu?: boolean;
 }) {
   if (!items || items.length === 0) return null;
   return (
     <>
-      <SectionTitle title={title} />
+      <SectionTitle title={title} isUrdu={isUrdu} />
       {items.map((item, index) =>
         numbered ? (
-          <Numbered key={`${item}_${index}`} text={item} index={index + 1} />
+          <Numbered key={`${item}_${index}`} text={item} index={index + 1} isUrdu={isUrdu} />
         ) : (
-          <Bullet key={`${item}_${index}`} text={item} />
+          <Bullet key={`${item}_${index}`} text={item} isUrdu={isUrdu} />
         )
       )}
     </>
@@ -351,4 +460,9 @@ const styles = StyleSheet.create({
   },
   notFoundBox: { flex: 1, justifyContent: "center", alignItems: "center" },
   notFoundText: { fontSize: 16, color: "#666", fontWeight: "700" },
+  urduText: {
+    textAlign: "right",
+    writingDirection: "rtl",
+    lineHeight: 22,
+  },
 });

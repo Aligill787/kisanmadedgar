@@ -103,7 +103,7 @@ export default function Disease() {
   const renderCropButton = (crop: ListCrop) => (
     <TouchableOpacity
       key={crop.routeId}
-      style={[styles.cropButton, allCrops.length % 2 === 1 && crop === allCrops[allCrops.length - 1] ? styles.lastOddCard : null]}
+      style={styles.cropButton}
       activeOpacity={0.85}
       onPress={() =>
         router.push({
@@ -156,17 +156,17 @@ export default function Disease() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F5F5F5" },
-  scrollContent: { padding: 20, paddingBottom: 40 },
+  scrollContent: { padding: 20, paddingBottom: 100, paddingVertical: 40 },
   headerInfo: { marginBottom: 20, borderLeftWidth: 4, borderLeftColor: "#1B5E20", paddingLeft: 14 },
   headerTitle: { fontSize: 24, fontWeight: "900", color: "#1B5E20" },
   headerSub: { fontSize: 13, color: "#666", marginTop: 3 },
-  gridWrap: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
+  gridWrap: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", rowGap: 12 },
   loadingContainer: { justifyContent: "center", alignItems: "center", paddingVertical: 40 },
   loadingText: { fontSize: 14, color: "#666" },
   cropButton: {
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
-    width: "48%",
+    width: "30%",
     aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -179,8 +179,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 2,
+    marginHorizontal: "1.66%"
   },
-  lastOddCard: { marginLeft: "26%" },
+  // removed lastOddCard style as layout is now balanced
   iconText: { fontSize: 36, marginBottom: 10 },
   cropName: { fontSize: 16, fontWeight: "800", color: "#1B5E20", textAlign: "center" },
 });

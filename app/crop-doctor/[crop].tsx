@@ -15,10 +15,10 @@ import { useSettings } from "../../context/SettingsContext";
 import { useThemeColor } from "../../hooks/use-theme-color";
 import {
     cropSlugToName,
-    getDiseasesForCrop,
     isCropSlug,
     type CropName
 } from "../../src/data/diseaseDatabase";
+import { useDiseases } from "../hooks/useDiseases";
 
 export default function CropDoctorDiseaseGridScreen() {
   const { crop: cropParam } = useLocalSearchParams<{ crop: string }>();
@@ -32,13 +32,15 @@ export default function CropDoctorDiseaseGridScreen() {
   const cardBorder = darkMode ? "#333" : "#E0E0E0";
   const muted = darkMode ? "#A0A0A0" : "#666";
 
+  const { diseases } = useDiseases();
+
   const cropSlug = String(cropParam || "").toLowerCase();
   const valid = isCropSlug(cropSlug);
   const cropName: CropName | null = valid ? cropSlugToName[cropSlug] : null;
 
   const list = useMemo(
-    () => (cropName ? getDiseasesForCrop(cropName) : []),
-    [cropName]
+    () => (cropName ? diseases.filter((d) => d.crop.toLowerCase() === cropName.toLowerCase()) : []),
+    [cropName, diseases]
   );
 
   useLayoutEffect(() => {

@@ -1,12 +1,31 @@
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { auth } from './firebase';
 import './index.css';
-import Dashboard from './pages/Dashboard';
+
+// Layout
+import MainLayout from './layouts/MainLayout';
+
+// Pages
 import Login from './pages/Login';
+import AnalyticsDashboard from './pages/AnalyticsDashboard';
+import UserManagement from './pages/UserManagement';
+import FarmerQuestions from './pages/FarmerQuestions';
+import Notifications from './pages/Notifications';
+import BackupRestore from './pages/BackupRestore';
+import ActivityLogs from './pages/ActivityLogs';
+
+// Existing Panels (now pages)
+import CropPanel from './components/CropPanel';
+import DiseasesPanel from './components/DiseasesPanel';
+import WeatherPanel from './components/WeatherPanel';
+import MarketPanel from './components/MarketPanel';
+import SoilPanel from './components/SoilPanel';
+import SeasonalAdvicePanel from './components/SeasonalAdvicePanel';
 
 function App() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,35 +36,41 @@ function App() {
     return () => unsubscribe();
   }, []);
 
-  const handleLogout = async () => {
-    await signOut(auth);
-    setUser(null);
-  };
-
   if (loading) {
-    return <div className="flex items-center justify-center h-screen text-xl">Loading...</div>;
+    return <div className="flex items-center justify-center h-screen text-xl bg-gray-50 text-gray-700">Loading Kisaan Madedgar Admin...</div>;
   }
 
   return (
-    <div>
-      {user ? (
-        <>
-          <div className="bg-green-700 text-white p-4 flex justify-between items-center">
-            <h1 className="text-2xl font-bold">🌾 Agri AI Admin Panel</h1>
-            <button 
-              onClick={handleLogout}
-              className="bg-red-600 px-4 py-2 rounded hover:bg-red-700"
-            >
-              Logout
-            </button>
-          </div>
-          <Dashboard />
-        </>
-      ) : (
-        <Login />
-      )}
-    </div>
+    <BrowserRouter>
+      <Routes>
+        {/* Public Route */}
+        <Route 
+          path="/login" 
+          element={!user ? <Login /> : <Navigate to="/" replace />} 
+        />
+
+        {/* Protected Routes inside MainLayout */}
+        <Route 
+          path="/" 
+          element={user ? <MainLayout /> : <Navigate to="/login" replace />}
+        >
+          <Route index element={<AnalyticsDashboard />} />
+          <Route path="crops" element={<CropPanel />} />
+          <Route path="diseases" element={<DiseasesPanel />} />
+          <Route path="weather" element={<WeatherPanel />} />
+          <Route path="market" element={<MarketPanel />} />
+          <Route path="soil" element={<SoilPanel />} />
+          <Route path="advice" element={<SeasonalAdvicePanel />} />
+          <Route path="users" element={<UserManagement />} />
+          <Route path="questions" element={<FarmerQuestions />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="backup" element={<BackupRestore />} />
+          <Route path="logs" element={<ActivityLogs />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }
 
 export default App;
+

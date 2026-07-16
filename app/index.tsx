@@ -4,12 +4,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "../context/LanguageContext";
@@ -286,15 +286,15 @@ export default function Home() {
           </View>
         </ScrollView>
 
-        <View style={[styles.navBar, { backgroundColor: navBackground }]}> 
-          <TouchableOpacity style={styles.navItem} onPress={() => navigateTo("index")}> 
+        <View style={[styles.navBar, { backgroundColor: navBackground }]}>
+          <TouchableOpacity style={styles.navItem} onPress={() => { /* already home */ }}>
             <Text style={styles.navIconActive}>🏠</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.navItem} onPress={() => navigateTo("crop")}>
             <Text style={styles.navIcon}>🌾</Text>
           </TouchableOpacity>
           <View style={styles.fabPlaceholder}>
-              <TouchableOpacity style={styles.fabBtn} onPress={() => navigateTo("camera")}> 
+            <TouchableOpacity style={styles.fabBtn} onPress={() => navigateTo("camera")}>
               <LinearGradient colors={["#FBC02D", "#FFA000"]} style={styles.fabGradient}>
                 <Text style={{ fontSize: 26, color: "#1B5E20" }}>🌾</Text>
               </LinearGradient>
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   serviceLabel: { fontSize: 12, fontWeight: "800", color: "#555", textAlign: "center" },
   navBar: {
     position: "absolute",
-    bottom: 25,
+    bottom: 10,
     left: 20,
     right: 20,
     height: 75,

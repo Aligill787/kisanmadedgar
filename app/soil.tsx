@@ -13,9 +13,6 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
-import * as ImageManipulator from "expo-image-manipulator";
-import MlkitOcr from "react-native-mlkit-ocr";
 import type { TranslationKey } from "../constants/translation";
 import { useTranslation } from "../context/LanguageContext";
 import { useAuth } from "../lib/AuthContext";
@@ -30,94 +27,6 @@ const CROPS: { value: CropValue; labelKey: TranslationKey }[] = [
   { value: "maize", labelKey: "soilCropMaize" },
   { value: "sugarcane", labelKey: "soilCropSugarcane" },
 ];
-
-// Preprocess the captured image to optimize it for OCR
-const preprocessImage = async (uri: string): Promise<string> => {
-  try {
-    const manipulated = await ImageManipulator.manipulateAsync(
-      uri,
-      [{ resize: { width: 1200 } }],
-      { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
-    );
-    return manipulated.uri;
-  } catch (error) {
-    console.error("Image preprocessing error:", error);
-    return uri; // Fallback to original URI if manipulation fails
-  }
-};
-
-// OCR parser to extract numeric values from scanned lines of a report (supporting English and Urdu)
-const parseSoilReportLines = (lines: string[]) => {
-  const result: {
-    nitrogen?: string;
-    phosphorus?: string;
-    potassium?: string;
-    zinc?: string;
-    organicMatter?: string;
-  } = {};
-
-  // Matches parenthesized/bracketed reference ranges (e.g., "(Normal: 10-20)", "[120-180]") to prevent false positive numbers
-  const refRangeRegex = /\s*[\(\[][^\]\)]*(?:ref|normal|range|limit|حد|\d+\s*-\s*\d+)[^\]\)]*[\)\]]/gi;
-
-  // Regexes for identifying the respective keys
-  const nitrogenRegex = /(?:nitrogen|\bn\b|نائیٹروجن)/i;
-  const phosphorusRegex = /(?:phosphorus|\bp\b|فاسفورس)/i;
-  const potassiumRegex = /(?:potassium|\bk\b|پوٹاشیم)/i;
-  const zincRegex = /(?:zinc|\bzn\b|زنک)/i;
-  const organicMatterRegex = /(?:organic\s*matter|om|نامیاتی\s*مادہ)/i;
-
-  const extractValue = (keyRegex: RegExp): string | undefined => {
-    for (const line of lines) {
-      if (keyRegex.test(line)) {
-        // Remove reference range strings from the line
-        let cleanLine = line.replace(refRangeRegex, "").trim();
-        // Remove zero-width spaces or special character entities if any
-        cleanLine = cleanLine.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
-
-        // 1. If there's a colon or equals sign, look for the value after it
-        if (cleanLine.includes(":") || cleanLine.includes("=")) {
-          const separatorIndex = cleanLine.includes(":") ? cleanLine.indexOf(":") : cleanLine.indexOf("=");
-          const afterSeparator = cleanLine.substring(separatorIndex + 1).trim();
-
-          // Match first floating point or integer number
-          const matchNum = afterSeparator.match(/^[^0-9\(]*(\d+(?:\.\d+)?)/);
-          if (matchNum) return matchNum[1];
-
-          // Fallback to match any number anywhere in the remainder
-          const matchAnyNum = afterSeparator.match(/(\d+(?:\.\d+)?)/);
-          if (matchAnyNum) return matchAnyNum[1];
-        }
-
-        // 2. Look relative to the keyword match position directly
-        const match = cleanLine.match(keyRegex);
-        if (match && match.index !== undefined) {
-          const afterKey = cleanLine.substring(match.index + match[0].length).trim();
-          
-          // Match first number after keyword
-          const matchNum = afterKey.match(/^[^0-9\(]*(\d+(?:\.\d+)?)/);
-          if (matchNum) return matchNum[1];
-
-          const matchAnyNum = afterKey.match(/(\d+(?:\.\d+)?)/);
-          if (matchAnyNum) return matchAnyNum[1];
-
-          // Check for a number immediately preceding the keyword
-          const beforeKey = cleanLine.substring(0, match.index).trim();
-          const matchBefore = beforeKey.match(/(\d+(?:\.\d+)?)[^0-9]*$/);
-          if (matchBefore) return matchBefore[1];
-        }
-      }
-    }
-    return undefined;
-  };
-
-  result.nitrogen = extractValue(nitrogenRegex);
-  result.phosphorus = extractValue(phosphorusRegex);
-  result.potassium = extractValue(potassiumRegex);
-  result.zinc = extractValue(zincRegex);
-  result.organicMatter = extractValue(organicMatterRegex);
-
-  return result;
-};
 
 export default function SoilCalculator() {
   const { t, language } = useTranslation();
@@ -152,125 +61,6 @@ export default function SoilCalculator() {
   const [result, setResult] = useState<
     { nutrient: string; level: string; fertilizer: string; kgPerAcre: string | number; instruction: string }[] | null
   >(null);
-
-  const [permission, requestPermission] = useCameraPermissions();
-  const [showCamera, setShowCamera] = useState(false);
-  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
-  const [ocrLoading, setOcrLoading] = useState(false);
-  const cameraRef = useRef<any>(null);
-
-  const handleStartScan = async () => {
-    if (!permission || !permission.granted) {
-      const res = await requestPermission();
-      if (!res.granted) {
-        Alert.alert(
-          t("camErrorTitle") || "Permission Required",
-          t("camNeedPermission") || "We need your permission to use the camera."
-        );
-        return;
-      }
-    }
-    setShowCamera(true);
-  };
-
-  const handleCancelScan = () => {
-    setShowCamera(false);
-    setCapturedPhoto(null);
-    setOcrLoading(false);
-  };
-
-  const handleTakePicture = async () => {
-    if (!cameraRef.current) return;
-    try {
-      const data = await cameraRef.current.takePictureAsync({
-        quality: 0.8,
-      });
-      setCapturedPhoto(data.uri);
-    } catch (error) {
-      console.error("Take picture error:", error);
-      Alert.alert(
-        t("camErrorTitle") || "Error",
-        t("camErrorTakePicture") || "Failed to take picture. Please try again."
-      );
-    }
-  };
-
-  const handleRunOCR = async () => {
-    if (!capturedPhoto) return;
-    setOcrLoading(true);
-    try {
-      // 1. Preprocess the image
-      const processedUri = await preprocessImage(capturedPhoto);
-      
-      // 2. Perform offline ML Kit OCR
-      const result = await MlkitOcr.detectFromUri(processedUri);
-      
-      // 3. Extract text lines from ML Kit result
-      let recognizedLines: string[] = [];
-      result.forEach((block: any) => {
-        if (block.lines) {
-          block.lines.forEach((line: any) => {
-            if (line.text) {
-              recognizedLines.push(line.text);
-            }
-          });
-        } else if (block.text) {
-          recognizedLines.push(...block.text.split("\n"));
-        }
-      });
-      
-      // 4. Parse values from recognized lines
-      const parsedValues = parseSoilReportLines(recognizedLines);
-      
-      // 5. Fill fields and check if any fields were found
-      let foundValuesCount = 0;
-      if (parsedValues.nitrogen) {
-        setNitrogen(parsedValues.nitrogen);
-        foundValuesCount++;
-      }
-      if (parsedValues.phosphorus) {
-        setPhosphorus(parsedValues.phosphorus);
-        foundValuesCount++;
-      }
-      if (parsedValues.potassium) {
-        setPotassium(parsedValues.potassium);
-        foundValuesCount++;
-      }
-      if (parsedValues.zinc) {
-        setZinc(parsedValues.zinc);
-        foundValuesCount++;
-      }
-      if (parsedValues.organicMatter) {
-        setOrganicMatter(parsedValues.organicMatter);
-        foundValuesCount++;
-      }
-      
-      // 6. Alert user of results and close scanner
-      if (foundValuesCount > 0) {
-        Alert.alert(
-          t("soilScanSuccess") || "Scan Successful",
-          language === "ur"
-            ? `مٹی کی رپورٹ سے ${foundValuesCount} قدریں حاصل کر کے فارم میں درج کر دی گئی ہیں۔`
-            : `Successfully extracted ${foundValuesCount} values from the soil report.`
-        );
-        setShowCamera(false);
-        setCapturedPhoto(null);
-      } else {
-        Alert.alert(
-          t("camErrorTitle") || "Scan Failed",
-          t("soilTextScanNoFields") || "Could not extract any soil values. Please make sure the photo is clear and try again, or enter values manually."
-        );
-      }
-    } catch (error) {
-      console.error("OCR extraction error:", error);
-      Alert.alert(
-        t("camErrorTitle") || "Error",
-        t("soilTextScanError") || "An error occurred during OCR text extraction. Please enter values manually."
-      );
-    } finally {
-      setOcrLoading(false);
-    }
-  };
 
   const getParamString = (raw?: string | string[]) => (Array.isArray(raw) ? raw[0] : raw ?? "");
 
@@ -628,81 +418,6 @@ export default function SoilCalculator() {
     return num >= target ? "🟢" : "🔴";
   };
 
-  if (showCamera) {
-    return (
-      <SafeAreaView style={styles.cameraContainer}>
-        <Stack.Screen
-          options={{
-            title: t("titleSoilScanner") || "Soil Scanner",
-            headerShown: false,
-          }}
-        />
-        {capturedPhoto ? (
-          <View style={styles.previewContainer}>
-            <Image source={{ uri: capturedPhoto }} style={styles.previewImage} />
-            
-            <View style={styles.previewActions}>
-              <TouchableOpacity
-                style={styles.scanButton}
-                onPress={handleRunOCR}
-                disabled={ocrLoading}
-              >
-                {ocrLoading ? (
-                  <View style={styles.loadingContainer}>
-                    <ActivityIndicator color="#FFF" />
-                    <Text style={styles.loadingText}>{t("soilOcrRetrying") || "Scanning with retry..."}</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.scanButtonText}>
-                    🔍 {t("soilTextScanButton") || "Scan Text"}
-                  </Text>
-                )}
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={styles.retakeButton}
-                onPress={() => setCapturedPhoto(null)}
-                disabled={ocrLoading}
-              >
-                <Text style={styles.retakeButtonText}>
-                  🔄 {t("soilScanRetake") || "Retake"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-            
-            <TouchableOpacity
-              style={styles.cancelScanBtn}
-              onPress={handleCancelScan}
-              disabled={ocrLoading}
-            >
-              <Text style={styles.cancelScanBtnText}>✕ {t("alertClearCancel") || "Cancel"}</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <CameraView style={StyleSheet.absoluteFill} ref={cameraRef}>
-            <View style={styles.cameraOverlay}>
-              <Text style={styles.cameraInstructions}>
-                📷 {t("soilTextScanInstructions") || "Take photo of a soil test report"}
-              </Text>
-              
-              <View style={styles.targetFrame} />
-              
-              <View style={styles.cameraActions}>
-                <TouchableOpacity style={styles.captureButton} onPress={handleTakePicture}>
-                  <View style={styles.captureButtonInner} />
-                </TouchableOpacity>
-                
-                <TouchableOpacity style={styles.closeCameraBtn} onPress={handleCancelScan}>
-                  <Text style={styles.closeCameraBtnText}>✕ {t("alertClearCancel") || "Cancel"}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </CameraView>
-        )}
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen
@@ -717,13 +432,6 @@ export default function SoilCalculator() {
           <Text style={styles.title}>🌾 {t("soilScreenTitle")}</Text>
           <Text style={styles.subtitle}>{t("soilScreenSub")}</Text>
         </LinearGradient>
-
-        <View style={styles.scanSection}>
-          <TouchableOpacity style={styles.scanBtn} onPress={handleStartScan}> 
-            <Text style={styles.scanBtnText}>{t("soilBtnScan")}</Text>
-          </TouchableOpacity>
-          <Text style={styles.scanHint}>{t("soilScanHint")}</Text>
-        </View>
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("soilSelectCrop")}</Text>

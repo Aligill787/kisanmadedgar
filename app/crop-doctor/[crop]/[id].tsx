@@ -18,19 +18,19 @@ import { useThemeColor } from "../../../hooks/use-theme-color";
 import {
     cropNameToSlug,
     cropSlugToName,
-    getDiseaseById,
     isCropSlug,
 } from "../../../src/data/diseaseDatabase";
+import { useDiseases } from "../../hooks/useDiseases";
 
-const WHATSAPP = "923001234567";
 
 const URDU_CITIES = ["لاہور", "ملتان", "فیصل آباد", "کراچی", "پشاور"];
 const URDU_SHOPS = [
-  "ہال روڈ اور بند روڈ کیڑے مار ادویات کی قطار (لاہور)",
-  "نشتر چوک / عبدالی روڈ زرعی مارکیٹ (ملتان)",
-  "جھنگ روڈ اور سوسن روڈ ان پٹ ڈیلرز (فیصل آباد)",
-  "سپر ہائی وے اور ملیر زرعی کیمیکل زون (کراچی)",
-  "دلازاک روڈ اور رنگ روڈ اسپرے شاپس (پشاور)",
+  "لاسانی ایگرو سروسز اور ظفر برادرز، جی ٹی روڈ، شاہدرہ مور کے قریب، لاہور",
+  "ایگریسائیڈز پرائیویٹ لمیٹڈ، چوبرجی شاپنگ سینٹر، ملتان روڈ، لاہور",
+  "وہاڑی روڈ اور خانیوال روڈ کے زرعی کیمیکل ڈیلر، ملتان",
+  "رانا ذاری کارپوریشن، نئی سبزی منڈی، صادھر، جھنگ روڈ، فیصل آباد",
+  "فائیو اسٹار ایگرو کیمیکلز اور رائل ایگرو کیمیکلز، پرانی سبزی منڈی، کراچی",
+  "فارمیسٹو کیمیکلز اور سوات ایگرو کیمیکلز، ڈینز ٹریڈ سینٹر، صدر روڈ، پشاور",
 ];
 
 function translateChemText(text: string): string {
@@ -139,12 +139,14 @@ export default function CropDoctorDiseaseDetailScreen() {
   const cardBorder = darkMode ? "#333" : "#E0E0E0";
   const muted = darkMode ? "#A0A0A0" : "#555";
 
+  const { diseases } = useDiseases();
+
   const cropSlug = String(cropParam || "").toLowerCase();
   const diseaseId = String(id || "");
 
   const disease = useMemo(
-    () => getDiseaseById(diseaseId),
-    [diseaseId]
+    () => diseases.find((d) => d.id === diseaseId),
+    [diseaseId, diseases]
   );
 
   const cropOk = isCropSlug(cropSlug);
@@ -178,25 +180,6 @@ export default function CropDoctorDiseaseDetailScreen() {
     }
   }, [cropOk, cropSlug, disease, diseaseId, router]);
 
-  const openWhatsApp = () => {
-    if (!disease) return;
-    const diseaseName = isUrdu ? (disease.nameUrdu || disease.nameEnglish) : disease.nameEnglish;
-    const cropName = disease.crop;
-    const cropDisplay = isUrdu
-      ? (cropName === "Wheat" ? "گندم" : cropName === "Cotton" ? "کپاس" : "چاول")
-      : cropName;
-    const msg = isUrdu
-      ? `سلام — مجھے ${cropDisplay} پر ${diseaseName} کے بارے میں مشورہ چاہیے۔`
-      : `Salam — I need advice on ${diseaseName} on ${disease.crop}.`;
-    const url = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
-    Linking.openURL(url).catch(() =>
-      Alert.alert(
-        isUrdu ? "خرابی" : "Error",
-        isUrdu ? "واٹس ایپ نہیں کھل سکا۔" : "Could not open WhatsApp."
-      )
-    );
-  };
-
   const openLink = (url: string) => {
     Linking.openURL(url).catch(() =>
       Alert.alert(
@@ -206,7 +189,8 @@ export default function CropDoctorDiseaseDetailScreen() {
     );
   };
 
-  if (!disease || !match) {
+  if (!disease) {
+    // Still loading or redirecting — show spinner to prevent blank screen
     return (
       <View style={[styles.center, { backgroundColor }]}>
         <Text style={{ color: muted }}>{isUrdu ? "لوڈ ہو رہا ہے..." : "Loading…"}</Text>
@@ -388,17 +372,15 @@ export default function CropDoctorDiseaseDetailScreen() {
                 • {s}
               </Text>
             ))}
-
-            <Text style={[styles.subLabel, { color: muted, marginTop: 10 }, isUrdu && styles.urduText]}>{t("cropDoctorOnline")}</Text>
-            {disease.marketAvailability.onlineLinks.map((u, i) => (
-              <TouchableOpacity key={i} onPress={() => openLink(u)} style={isUrdu && { alignSelf: "flex-end" }}>
-                <Text style={styles.link}>{u}</Text>
-              </TouchableOpacity>
-            ))}
           </Section>
 
-          <TouchableOpacity style={styles.waBtn} onPress={openWhatsApp}>
-            <Text style={styles.waText}>{t("cropDoctorWhatsAppConsultation")}</Text>
+          <TouchableOpacity
+            style={styles.askExpertBtn}
+            onPress={() => router.push("/advice" as any)}
+          >
+            <Text style={styles.askExpertText}>
+              {isUrdu ? "ماہر سے پوچھیں" : "Ask Expert"}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -476,15 +458,15 @@ const styles = StyleSheet.create({
   },
   chemBlockLast: { borderBottomWidth: 0, marginBottom: 0, paddingBottom: 0 },
   chemTitle: { fontSize: 15, fontWeight: "800", marginBottom: 6 },
-  waBtn: {
-    backgroundColor: "#25D366",
+  askExpertBtn: {
+    backgroundColor: "#1B5E20",
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
     marginTop: 8,
     marginBottom: 10,
   },
-  waText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
+  askExpertText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
   secondaryBtn: {
     backgroundColor: "#2E7D32",
     borderRadius: 12,

@@ -15,7 +15,7 @@ export default function SoilPanel() {
   const fetchSoilTips = async () => {
     try {
       const querySnapshot = await getDocs(collection(db, 'soil_tips'));
-      const data = querySnapshot.docs.map(doc => ({ docId: doc.id, ...doc.data() }));
+      const data = querySnapshot.docs.map(doc => ({ docId: doc.id, ...doc.data() })) as any[];
       setSoilTips(data.sort((a, b) => a.id - b.id));
       setLoading(false);
     } catch (error) {

@@ -55,13 +55,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Kisaan Madadgar to use your location for GPS-based live weather."
+          "locationWhenInUsePermission": "Allow Kisan Madedgar to use your location for GPS-based live weather."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Kisaan Pro to use your camera to scan soil reports."
+          "cameraPermission": "Allow Kisan Madedgar to use your camera to scan soil reports."
         }
       ],
       "expo-asset",

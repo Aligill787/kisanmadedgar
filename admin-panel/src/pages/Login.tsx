@@ -1,6 +1,7 @@
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import React, { useState } from 'react';
 import { auth } from '../firebase';
+import { logActivity } from '../utils/activityLogger';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -17,8 +18,10 @@ export default function Login() {
     try {
       if (isSignup) {
         await createUserWithEmailAndPassword(auth, email, password);
+        await logActivity(email, 'Admin Signup', `New admin account created`);
       } else {
         await signInWithEmailAndPassword(auth, email, password);
+        await logActivity(email, 'Admin Login', `Admin logged in successfully`);
       }
     } catch (err: any) {
       setError(err.message);

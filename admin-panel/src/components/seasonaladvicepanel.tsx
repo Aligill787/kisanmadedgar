@@ -53,7 +53,7 @@ export default function SeasonalAdvicePanel() {
     e.preventDefault();
     try {
       if (editingId) {
-        await updateDoc(doc(db, 'seasonal_advice', editingId), formData);
+        await updateDoc(doc(db, 'seasonal_advice', editingId), formData as any);
       } else {
         const newId = Math.max(...advice.map(a => a.id), 0) + 1;
         await addDoc(collection(db, 'seasonal_advice'), { ...formData, id: newId });

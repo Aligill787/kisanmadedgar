@@ -15,7 +15,7 @@ export default function WeatherPanel() {
   const fetchWeatherTips = async () => {
     try {
       const querySnapshot = await getDocs(collection(db, 'weather_tips'));
-      const data = querySnapshot.docs.map(doc => ({ docId: doc.id, ...doc.data() }));
+      const data = querySnapshot.docs.map(doc => ({ docId: doc.id, ...doc.data() })) as any[];
       setWeatherTips(data.sort((a, b) => a.id - b.id));
       setLoading(false);
     } catch (error) {

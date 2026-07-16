@@ -10,6 +10,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useTranslation } from "../context/LanguageContext";
+import { type TranslationKey } from "../constants/translation";
 
 type CropKey = "wheat" | "rice" | "cotton" | "maize" | "sugarcane";
 type Season = "Rabi" | "Kharif" | "Perennial";
@@ -168,6 +170,37 @@ function calculateProfit(yieldMaunds: number, pricePerMaund: number, costPerAcre
 
 export default function CropRecommendation() {
   const router = useRouter();
+  const { t, language } = useTranslation();
+  const isUrdu = language === "ur";
+
+  // Translation helpers
+  const translateCropName = (crop: string) => {
+    if (!isUrdu) return crop;
+    const map: Record<string, string> = {
+      Wheat: "گندم",
+      Rice: "چاول",
+      Cotton: "کپاس",
+      Maize: "مکئی",
+      Sugarcane: "گنا"
+    };
+    return map[crop] || crop;
+  };
+
+  const translateSeason = (season: string) => {
+    if (!isUrdu) return season;
+    const map: Record<string, string> = {
+      Rabi: "ربیع",
+      Kharif: "خریف",
+      Perennial: "بارہماسی"
+    };
+    return map[season] || season;
+  };
+
+  const formatCurrency = (value: number) => {
+    return isUrdu 
+      ? `${value.toLocaleString()} روپے` 
+      : `PKR ${value.toLocaleString()}`;
+  };
 
   // Input states - ALL START EMPTY
   const [nitrogen, setNitrogen] = useState("");
@@ -198,19 +231,19 @@ export default function CropRecommendation() {
 
     // Validation
     if (isNaN(n) || n <= 0) {
-      setError("Please enter valid Nitrogen (N) value");
+      setError(isUrdu ? "براہ کرم نائٹروجن (N) کی درست قیمت درج کریں" : "Please enter valid Nitrogen (N) value");
       return;
     }
     if (isNaN(p) || p <= 0) {
-      setError("Please enter valid Phosphorus (P) value");
+      setError(isUrdu ? "براہ کرم فاسفورس (P) کی درست قیمت درج کریں" : "Please enter valid Phosphorus (P) value");
       return;
     }
     if (isNaN(k) || k <= 0) {
-      setError("Please enter valid Potassium (K) value");
+      setError(isUrdu ? "براہ کرم پوٹاشیم (K) کی درست قیمت درج کریں" : "Please enter valid Potassium (K) value");
       return;
     }
     if (isNaN(totalAcres) || totalAcres <= 0) {
-      setError("Please enter valid land area in acres");
+      setError(isUrdu ? "براہ کرم ایکڑ میں زمین کا درست رقبہ درج کریں" : "Please enter valid land area in acres");
       return;
     }
 
@@ -245,32 +278,55 @@ export default function CropRecommendation() {
 
       // Build reason message
       const deficiencies: string[] = [];
-      if (n < config.optN) deficiencies.push(`Nitrogen (${n} < ${config.optN})`);
-      if (p < config.optP) deficiencies.push(`Phosphorus (${p} < ${config.optP})`);
-      if (k < config.optK) deficiencies.push(`Potassium (${k} < ${config.optK})`);
-      if (!isNaN(zn) && zn > 0 && zn < config.optZn) deficiencies.push(`Zinc (${zn} < ${config.optZn})`);
-      if (!isNaN(om) && om > 0 && om < config.optOM) deficiencies.push(`Organic Matter (${om} < ${config.optOM}%)`);
+      if (isUrdu) {
+        if (n < config.optN) deficiencies.push(`نائٹروجن (${n} < ${config.optN})`);
+        if (p < config.optP) deficiencies.push(`فاسفورس (${p} < ${config.optP})`);
+        if (k < config.optK) deficiencies.push(`پوٹاشیم (${k} < ${config.optK})`);
+        if (!isNaN(zn) && zn > 0 && zn < config.optZn) deficiencies.push(`زنک (${zn} < ${config.optZn})`);
+        if (!isNaN(om) && om > 0 && om < config.optOM) deficiencies.push(`نامیاتی مادہ (${om} < ${config.optOM}%)`);
+      } else {
+        if (n < config.optN) deficiencies.push(`Nitrogen (${n} < ${config.optN})`);
+        if (p < config.optP) deficiencies.push(`Phosphorus (${p} < ${config.optP})`);
+        if (k < config.optK) deficiencies.push(`Potassium (${k} < ${config.optK})`);
+        if (!isNaN(zn) && zn > 0 && zn < config.optZn) deficiencies.push(`Zinc (${zn} < ${config.optZn})`);
+        if (!isNaN(om) && om > 0 && om < config.optOM) deficiencies.push(`Organic Matter (${om} < ${config.optOM}%)`);
+      }
 
       let reason = "";
       if (deficiencies.length === 0) {
-        reason = `Soil nutrients are perfectly balanced for ${config.label}. `;
+        reason = isUrdu 
+          ? `مٹی کے غذائی اجزاء ${translateCropName(config.label)} کے لیے بالکل متوازن ہیں۔ `
+          : `Soil nutrients are perfectly balanced for ${config.label}. `;
       } else {
-        reason = `Soil analysis shows ${deficiencies.join(", ")}. `;
+        reason = isUrdu
+          ? `مٹی کا تجزیہ ${deficiencies.join("، ")} کی کمی ظاہر کرتا ہے۔ `
+          : `Soil analysis shows ${deficiencies.join(", ")}. `;
       }
 
       // Add season note if off-season
       if (config.season !== "Perennial" && config.season !== selectedSeason) {
-        reason += `⚠️ ${config.label} is not recommended for ${selectedSeason} season. `;
+        const seasonDisplay = translateSeason(selectedSeason);
+        reason += isUrdu
+          ? `⚠️ ${translateCropName(config.label)} موسم ${seasonDisplay} کے لیے تجویز کردہ نہیں ہے۔ `
+          : `⚠️ ${config.label} is not recommended for ${selectedSeason} season. `;
       }
 
       if (matchPercentage >= 80) {
-        reason += `${config.label} is an excellent choice for this soil.`;
+        reason += isUrdu
+          ? `${translateCropName(config.label)} اس مٹی کے لیے ایک بہترین انتخاب ہے۔`
+          : `${config.label} is an excellent choice for this soil.`;
       } else if (matchPercentage >= 65) {
-        reason += `${config.label} is a good option with proper fertilizer management.`;
+        reason += isUrdu
+          ? `${translateCropName(config.label)} مناسب کھاد کے انتظام کے ساتھ ایک اچھا اختیار ہے۔`
+          : `${config.label} is a good option with proper fertilizer management.`;
       } else if (matchPercentage >= 50) {
-        reason += `${config.label} is viable but will require significant soil amendment.`;
+        reason += isUrdu
+          ? `${translateCropName(config.label)} قابل عمل ہے لیکن مٹی میں اہم اصلاحات کی ضرورت ہوگی۔`
+          : `${config.label} is viable but will require significant soil amendment.`;
       } else {
-        reason += `${config.label} is not recommended for this soil.`;
+        reason += isUrdu
+          ? `${translateCropName(config.label)} اس مٹی کے لیے تجویز کردہ نہیں ہے۔`
+          : `${config.label} is not recommended for this soil.`;
       }
 
       return {
@@ -326,123 +382,139 @@ export default function CropRecommendation() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.pageHeader}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>←</Text>
+      <View style={[styles.pageHeader, isUrdu && styles.urduRow]}>
+        <TouchableOpacity onPress={() => router.back()} style={[styles.backButton, isUrdu && { marginRight: 0, marginLeft: 10 }]}>
+          <Text style={styles.backText}>{isUrdu ? "→" : "←"}</Text>
         </TouchableOpacity>
-        <Text style={styles.pageTitle}>AI Crop Advisor</Text>
+        <Text style={styles.pageTitle}>{isUrdu ? "اے آئی فصل مشیر" : "AI Crop Advisor"}</Text>
       </View>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
 
         {/* Input Section */}
         <LinearGradient colors={["#1B5E20", "#388E3C"]} style={styles.introCard}>
-          <Text style={styles.introTitle}>🌾 Best Crop for Your Soil</Text>
-          <Text style={styles.introSubtitle}>Enter your soil test values and select the season to get crop recommendations.</Text>
+          <Text style={[styles.introTitle, isUrdu && styles.urduText]}>
+            {isUrdu ? "🌾 آپ کی مٹی کے لیے بہترین فصل" : "🌾 Best Crop for Your Soil"}
+          </Text>
+          <Text style={[styles.introSubtitle, isUrdu && styles.urduText]}>
+            {isUrdu ? "اپنی مٹی کے ٹیسٹ کی قیمتیں درج کریں اور فصل کی سفارشات حاصل کرنے کے لیے موسم منتخب کریں۔" : "Enter your soil test values and select the season to get crop recommendations."}
+          </Text>
         </LinearGradient>
 
         <View style={styles.card}>
-          <Text style={styles.sectionHeading}>📅 Season Selection</Text>
-          <View style={styles.seasonRow}>
+          <Text style={[styles.sectionHeading, isUrdu && styles.urduText]}>{isUrdu ? "📅 موسم کا انتخاب" : "📅 Season Selection"}</Text>
+          <View style={[styles.seasonRow, isUrdu && styles.urduRow]}>
             <TouchableOpacity
               style={[styles.seasonButton, selectedSeason === "Rabi" && styles.seasonButtonActive]}
               onPress={() => setSelectedSeason("Rabi")}
             >
-              <Text style={[styles.seasonButtonText, selectedSeason === "Rabi" && styles.seasonButtonTextActive]}>🌾 Rabi (Winter)</Text>
-              <Text style={styles.seasonSubText}>Wheat, Gram, Mustard</Text>
+              <Text style={[styles.seasonButtonText, selectedSeason === "Rabi" && styles.seasonButtonTextActive, isUrdu && styles.urduText]}>
+                {isUrdu ? "🌾 ربیع (سردی)" : "🌾 Rabi (Winter)"}
+              </Text>
+              <Text style={[styles.seasonSubText, isUrdu && styles.urduText]}>
+                {isUrdu ? "گندم، چنا، سرسوں" : "Wheat, Gram, Mustard"}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.seasonButton, selectedSeason === "Kharif" && styles.seasonButtonActive]}
               onPress={() => setSelectedSeason("Kharif")}
             >
-              <Text style={[styles.seasonButtonText, selectedSeason === "Kharif" && styles.seasonButtonTextActive]}>🌽 Kharif (Summer)</Text>
-              <Text style={styles.seasonSubText}>Rice, Cotton, Maize</Text>
+              <Text style={[styles.seasonButtonText, selectedSeason === "Kharif" && styles.seasonButtonTextActive, isUrdu && styles.urduText]}>
+                {isUrdu ? "🌽 خریف (گرمی)" : "🌽 Kharif (Summer)"}
+              </Text>
+              <Text style={[styles.seasonSubText, isUrdu && styles.urduText]}>
+                {isUrdu ? "چاول، کپاس، مکئی" : "Rice, Cotton, Maize"}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionHeading}>📊 Soil Test Values</Text>
+          <Text style={[styles.sectionHeading, isUrdu && styles.urduText]}>{isUrdu ? "📊 مٹی کے ٹیسٹ کی قیمتیں" : "📊 Soil Test Values"}</Text>
 
-          <View style={styles.row}>
+          <View style={[styles.row, isUrdu && styles.urduRow]}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Nitrogen (N) - ppm *</Text>
+              <Text style={[styles.inputLabel, isUrdu && styles.urduText]}>{isUrdu ? "نائٹروجن (N) - پی پی ایم *" : "Nitrogen (N) - ppm *"}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isUrdu && styles.urduText]}
                 keyboardType="numeric"
-                placeholder="e.g., 25"
+                placeholder={isUrdu ? "مثلاً 25" : "e.g., 25"}
                 value={nitrogen}
                 onChangeText={setNitrogen}
               />
             </View>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Phosphorus (P) - ppm *</Text>
+              <Text style={[styles.inputLabel, isUrdu && styles.urduText]}>{isUrdu ? "فاسفورس (P) - پی پی ایم *" : "Phosphorus (P) - ppm *"}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isUrdu && styles.urduText]}
                 keyboardType="numeric"
-                placeholder="e.g., 14"
+                placeholder={isUrdu ? "مثلاً 14" : "e.g., 14"}
                 value={phosphorus}
                 onChangeText={setPhosphorus}
               />
             </View>
           </View>
 
-          <View style={styles.row}>
+          <View style={[styles.row, isUrdu && styles.urduRow]}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Potassium (K) - ppm *</Text>
+              <Text style={[styles.inputLabel, isUrdu && styles.urduText]}>{isUrdu ? "پوٹاشیم (K) - پی پی ایم *" : "Potassium (K) - ppm *"}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isUrdu && styles.urduText]}
                 keyboardType="numeric"
-                placeholder="e.g., 150"
+                placeholder={isUrdu ? "مثلاً 150" : "e.g., 150"}
                 value={potassium}
                 onChangeText={setPotassium}
               />
             </View>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Zinc (Zn) - ppm</Text>
+              <Text style={[styles.inputLabel, isUrdu && styles.urduText]}>{isUrdu ? "زنک (Zn) - پی پی ایم" : "Zinc (Zn) - ppm"}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isUrdu && styles.urduText]}
                 keyboardType="numeric"
-                placeholder="e.g., 1.5"
+                placeholder={isUrdu ? "مثلاً 1.5" : "e.g., 1.5"}
                 value={zinc}
                 onChangeText={setZinc}
               />
             </View>
           </View>
 
-          <View style={styles.row}>
+          <View style={[styles.row, isUrdu && styles.urduRow]}>
             <View style={styles.inputGroupFull}>
-              <Text style={styles.inputLabel}>Organic Matter (%)</Text>
+              <Text style={[styles.inputLabel, isUrdu && styles.urduText]}>{isUrdu ? "نامیاتی مادہ (%)" : "Organic Matter (%)"}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isUrdu && styles.urduText]}
                 keyboardType="numeric"
-                placeholder="e.g., 0.8"
+                placeholder={isUrdu ? "مثلاً 0.8" : "e.g., 0.8"}
                 value={organicMatter}
                 onChangeText={setOrganicMatter}
               />
             </View>
             <View style={styles.inputGroupFull}>
-              <Text style={styles.inputLabel}>Land Area (Acres) *</Text>
+              <Text style={[styles.inputLabel, isUrdu && styles.urduText]}>{isUrdu ? "زمین کا رقبہ (ایکڑ) *" : "Land Area (Acres) *"}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isUrdu && styles.urduText]}
                 keyboardType="numeric"
-                placeholder="e.g., 5"
+                placeholder={isUrdu ? "مثلاً 5" : "e.g., 5"}
                 value={acres}
                 onChangeText={setAcres}
               />
             </View>
           </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? <Text style={[styles.errorText, isUrdu && styles.urduText]}>{error}</Text> : null}
 
-          <View style={styles.buttonRow}>
+          <View style={[styles.buttonRow, isUrdu && styles.urduRow]}>
             <TouchableOpacity style={styles.actionButton} onPress={handleRecommend}>
               <LinearGradient colors={["#2E7D32", "#66BB6A"]} style={styles.actionGradient}>
-                <Text style={styles.actionText}>🔍 Get Recommendation</Text>
+                <Text style={styles.actionText}>
+                  {isUrdu ? "🔍 سفارش حاصل کریں" : "🔍 Get Recommendation"}
+                </Text>
               </LinearGradient>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.clearButton} onPress={handleClear}>
-              <Text style={styles.clearButtonText}>Clear All</Text>
+              <Text style={styles.clearButtonText}>
+                {isUrdu ? "سب صاف کریں" : "Clear All"}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -452,126 +524,132 @@ export default function CropRecommendation() {
           <>
             {/* Top Recommendation Highlight */}
             <LinearGradient colors={["#FFF9C4", "#FFF176"]} style={styles.topPickCard}>
-              <Text style={styles.topPickTitle}>🏆 Top Recommendation for {selectedSeason} Season</Text>
-              <Text style={styles.topPickCrop}>{topRecommendation.crop}</Text>
-              <View style={styles.matchContainer}>
-                <Text style={styles.matchText}>Soil Match Score</Text>
-                <Text style={styles.matchPercent}>{topRecommendation.matchPercentage}%</Text>
+              <Text style={[styles.topPickTitle, isUrdu && styles.urduText]}>
+                {isUrdu ? `🏆 موسم ${translateSeason(selectedSeason)} کے لیے بہترین سفارش` : `🏆 Top Recommendation for ${selectedSeason} Season`}
+              </Text>
+              <Text style={[styles.topPickCrop, isUrdu && styles.urduText]}>{translateCropName(topRecommendation.crop)}</Text>
+              <View style={[styles.matchContainer, isUrdu && styles.urduRow]}>
+                <Text style={[styles.matchText, isUrdu && styles.urduText]}>{isUrdu ? "مٹی کا میچ اسکور" : "Soil Match Score"}</Text>
+                <Text style={[styles.matchPercent, isUrdu && styles.urduText]}>{topRecommendation.matchPercentage}%</Text>
               </View>
-              <View style={styles.yieldContainer}>
-                <Text style={styles.yieldText}>Expected Yield</Text>
-                <Text style={styles.yieldValue}>
-                  {topRecommendation.expectedYieldPerAcre} maunds/acre
-                  {Number(acres) > 1 && ` (${topRecommendation.expectedYieldTotal} total)`}
+              <View style={[styles.yieldContainer, isUrdu && { alignItems: "flex-end" }]}>
+                <Text style={[styles.yieldText, isUrdu && styles.urduText]}>{isUrdu ? "متوقع پیداوار" : "Expected Yield"}</Text>
+                <Text style={[styles.yieldValue, isUrdu && styles.urduText]}>
+                  {isUrdu ? `${topRecommendation.expectedYieldPerAcre} من/ایکڑ` : `${topRecommendation.expectedYieldPerAcre} maunds/acre`}
+                  {Number(acres) > 1 && (isUrdu ? ` (کل ${topRecommendation.expectedYieldTotal})` : ` (${topRecommendation.expectedYieldTotal} total)`)}
                 </Text>
               </View>
-              <Text style={styles.topPickReason}>{topRecommendation.reason}</Text>
+              <Text style={[styles.topPickReason, isUrdu && styles.urduText]}>{topRecommendation.reason}</Text>
             </LinearGradient>
 
             {/* Detailed Financial Breakdown */}
             <View style={styles.financialCard}>
-              <Text style={styles.cardTitle}>💰 Cost & Profit Analysis (Per Acre)</Text>
+              <Text style={[styles.cardTitle, isUrdu && styles.urduText]}>{isUrdu ? "💰 لاگت اور منافع کا تجزیہ (فی ایکڑ)" : "💰 Cost & Profit Analysis (Per Acre)"}</Text>
 
               {/* Individual Expenses Breakdown */}
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>🌱 Land Preparation</Text>
-                <Text style={styles.expenseValue}>PKR 9,000</Text>
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "🌱 زمین کی تیاری" : "🌱 Land Preparation"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(9000)}</Text>
               </View>
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>🌾 Seed Cost</Text>
-                <Text style={styles.expenseValue}>PKR {(
-                  topRecommendation.crop === "Wheat" ? "8,000" :
-                  topRecommendation.crop === "Rice" ? "6,000" :
-                  topRecommendation.crop === "Cotton" ? "12,000" :
-                  topRecommendation.crop === "Maize" ? "5,500" : "25,000"
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "🌾 بیج کی لاگت" : "🌾 Seed Cost"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(
+                  topRecommendation.crop === "Wheat" ? 8000 :
+                  topRecommendation.crop === "Rice" ? 6000 :
+                  topRecommendation.crop === "Cotton" ? 12000 :
+                  topRecommendation.crop === "Maize" ? 5500 : 25000
                 )}</Text>
               </View>
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>🧪 Fertilizers (NPK)</Text>
-                <Text style={styles.expenseValue}>PKR {(topRecommendation.costPerAcre - 9000 -
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "🧪 کھادیں (NPK)" : "🧪 Fertilizers (NPK)"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.costPerAcre - 9000 -
                   (topRecommendation.crop === "Wheat" ? 8000 :
                    topRecommendation.crop === "Rice" ? 6000 :
                    topRecommendation.crop === "Cotton" ? 12000 :
-                   topRecommendation.crop === "Maize" ? 5500 : 25000) - 15000 - 18000 - 7000 - 5000).toLocaleString()}</Text>
+                   topRecommendation.crop === "Maize" ? 5500 : 25000) - 15000 - 18000 - 7000 - 5000)}</Text>
               </View>
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>💧 Irrigation</Text>
-                <Text style={styles.expenseValue}>PKR 15,000</Text>
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "💧 آبپاشی" : "💧 Irrigation"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(15000)}</Text>
               </View>
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>👨‍🌾 Labor</Text>
-                <Text style={styles.expenseValue}>PKR 18,000</Text>
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "👨‍🌾 مزدوری / لیبر" : "👨‍🌾 Labor"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(18000)}</Text>
               </View>
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>🚜 Harvesting</Text>
-                <Text style={styles.expenseValue}>PKR 7,000</Text>
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "🚜 کٹائی" : "🚜 Harvesting"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(7000)}</Text>
               </View>
-              <View style={styles.expenseRow}>
-                <Text style={styles.expenseLabel}>📦 Miscellaneous</Text>
-                <Text style={styles.expenseValue}>PKR 5,000</Text>
+              <View style={[styles.expenseRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.expenseLabel, isUrdu && styles.urduText]}>{isUrdu ? "📦 متفرق" : "📦 Miscellaneous"}</Text>
+                <Text style={[styles.expenseValue, isUrdu && styles.urduText]}>{formatCurrency(5000)}</Text>
               </View>
 
               <View style={styles.divider} />
 
-              <View style={styles.financialRow}>
-                <Text style={styles.financialLabel}>Total Investment</Text>
-                <Text style={styles.financialValue}>PKR {topRecommendation.costPerAcre.toLocaleString()}</Text>
+              <View style={[styles.financialRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.financialLabel, isUrdu && styles.urduText]}>{isUrdu ? "کل سرمایہ کاری" : "Total Investment"}</Text>
+                <Text style={[styles.financialValue, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.costPerAcre)}</Text>
               </View>
               {Number(acres) > 1 && (
-                <View style={styles.financialRow}>
-                  <Text style={styles.financialLabel}>Total Investment ({acres} acres)</Text>
-                  <Text style={styles.financialValueHighlight}>PKR {topRecommendation.costTotal.toLocaleString()}</Text>
+                <View style={[styles.financialRow, isUrdu && styles.urduRow]}>
+                  <Text style={[styles.financialLabel, isUrdu && styles.urduText]}>{isUrdu ? `کل سرمایہ کاری (${acres} ایکڑ)` : `Total Investment (${acres} acres)`}</Text>
+                  <Text style={[styles.financialValueHighlight, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.costTotal)}</Text>
                 </View>
               )}
 
-              <View style={styles.financialRow}>
-                <Text style={styles.financialLabel}>Expected Revenue</Text>
-                <Text style={styles.financialValue}>PKR {topRecommendation.expectedRevenuePerAcre.toLocaleString()}</Text>
+              <View style={[styles.financialRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.financialLabel, isUrdu && styles.urduText]}>{isUrdu ? "متوقع آمدن" : "Expected Revenue"}</Text>
+                <Text style={[styles.financialValue, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.expectedRevenuePerAcre)}</Text>
               </View>
               {Number(acres) > 1 && (
-                <View style={styles.financialRow}>
-                  <Text style={styles.financialLabel}>Total Revenue</Text>
-                  <Text style={styles.financialValueHighlight}>PKR {topRecommendation.expectedRevenueTotal.toLocaleString()}</Text>
-                </View>
-              )}
-
-              <View style={styles.divider} />
-
-              <View style={[styles.financialRow, styles.profitRow]}>
-                <Text style={styles.profitLabel}>Estimated Profit</Text>
-                <Text style={styles.profitValue}>PKR {topRecommendation.profitPerAcre.toLocaleString()}</Text>
-              </View>
-              {Number(acres) > 1 && (
-                <View style={[styles.financialRow, styles.profitRow]}>
-                  <Text style={styles.profitLabel}>Total Profit</Text>
-                  <Text style={styles.profitValueHighlight}>PKR {topRecommendation.profitTotal.toLocaleString()}</Text>
+                <View style={[styles.financialRow, isUrdu && styles.urduRow]}>
+                  <Text style={[styles.financialLabel, isUrdu && styles.urduText]}>{isUrdu ? "کل متوقع آمدن" : "Total Revenue"}</Text>
+                  <Text style={[styles.financialValueHighlight, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.expectedRevenueTotal)}</Text>
                 </View>
               )}
 
               <View style={styles.divider} />
-              <Text style={styles.noteText}>
-                * Based on 2026 market rates: Urea Rs.4,450/50kg, DAP Rs.14,450/50kg, SOP Rs.11,800/50kg
+
+              <View style={[styles.financialRow, styles.profitRow, isUrdu && styles.urduRow]}>
+                <Text style={[styles.profitLabel, isUrdu && styles.urduText]}>{isUrdu ? "متوقع منافع" : "Estimated Profit"}</Text>
+                <Text style={[styles.profitValue, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.profitPerAcre)}</Text>
+              </View>
+              {Number(acres) > 1 && (
+                <View style={[styles.financialRow, styles.profitRow, isUrdu && styles.urduRow]}>
+                  <Text style={[styles.profitLabel, isUrdu && styles.urduText]}>{isUrdu ? "کل منافع" : "Total Profit"}</Text>
+                  <Text style={[styles.profitValueHighlight, isUrdu && styles.urduText]}>{formatCurrency(topRecommendation.profitTotal)}</Text>
+                </View>
+              )}
+
+              <View style={styles.divider} />
+              <Text style={[styles.noteText, isUrdu && styles.urduText]}>
+                {isUrdu ? "* 2026 مارکیٹ ریٹس پر مبنی: یوریا 4,450 روپے/50کلو، ڈی اے پی 14,450 روپے/50کلو، ایس او پی 11,800 روپے/50کلو" : "* Based on 2026 market rates: Urea Rs.4,450/50kg, DAP Rs.14,450/50kg, SOP Rs.11,800/50kg"}
               </Text>
-              <Text style={styles.noteText}>
-                * Harvesting cost estimated at Rs.7,000/acre (combine harvester rental)
+              <Text style={[styles.noteText, isUrdu && styles.urduText]}>
+                {isUrdu ? "* کٹائی کی لاگت کا تخمینہ 7,000 روپے فی ایکڑ (کمبائن ہارویسٹر کرایہ)" : "* Harvesting cost estimated at Rs.7,000/acre (combine harvester rental)"}
               </Text>
             </View>
 
             {/* Alternative Options */}
             {alternativeRecommendations.length > 0 && (
               <View style={styles.card}>
-                <Text style={styles.sectionHeading}>🔄 Alternative Crops to Consider</Text>
+                <Text style={[styles.sectionHeading, isUrdu && styles.urduText]}>{isUrdu ? "🔄 دیگر متبادل فصلیں" : "🔄 Alternative Crops to Consider"}</Text>
                 {alternativeRecommendations.map((rec, idx) => (
                   <View key={idx} style={styles.altItem}>
-                    <View style={styles.altHeader}>
-                      <Text style={styles.altCrop}>{rec.crop}</Text>
-                      <Text style={styles.altMatch}>{rec.matchPercentage}% Match</Text>
+                    <View style={[styles.altHeader, isUrdu && styles.urduRow]}>
+                      <Text style={[styles.altCrop, isUrdu && styles.urduText]}>{translateCropName(rec.crop)}</Text>
+                      <Text style={[styles.altMatch, isUrdu && styles.urduText]}>{isUrdu ? `${rec.matchPercentage}% مطابقت` : `${rec.matchPercentage}% Match`}</Text>
                     </View>
-                    <View style={styles.altDetails}>
-                      <Text style={styles.altYield}>Yield: {rec.expectedYieldPerAcre} maunds/acre</Text>
-                      <Text style={styles.altProfit}>Est. Profit: PKR {rec.profitPerAcre.toLocaleString()}/acre</Text>
+                    <View style={[styles.altDetails, isUrdu && styles.urduRow]}>
+                      <Text style={[styles.altYield, isUrdu && styles.urduText]}>
+                        {isUrdu ? `پیداوار: ${rec.expectedYieldPerAcre} من/ایکڑ` : `Yield: ${rec.expectedYieldPerAcre} maunds/acre`}
+                      </Text>
+                      <Text style={[styles.altProfit, isUrdu && styles.urduText]}>
+                        {isUrdu ? `متوقع منافع: ${formatCurrency(rec.profitPerAcre)}/ایکڑ` : `Est. Profit: ${formatCurrency(rec.profitPerAcre)}/acre`}
+                      </Text>
                     </View>
-                    <Text style={styles.altReason}>{rec.reason}</Text>
+                    <Text style={[styles.altReason, isUrdu && styles.urduText]}>{rec.reason}</Text>
                   </View>
                 ))}
               </View>
@@ -581,7 +659,9 @@ export default function CropRecommendation() {
 
         {hasCalculated && recommendations.length === 0 && !error && (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyStateText}>No recommendations available. Please check your inputs.</Text>
+            <Text style={[styles.emptyStateText, isUrdu && styles.urduText]}>
+              {isUrdu ? "کوئی سفارش دستیاب نہیں ہے۔ براہ کرم اپنے ان پٹس چیک کریں۔" : "No recommendations available. Please check your inputs."}
+            </Text>
           </View>
         )}
       </ScrollView>
@@ -659,6 +739,16 @@ const styles = StyleSheet.create({
   altReason: { fontSize: 12, color: "#777", lineHeight: 16 },
   emptyState: { padding: 40, alignItems: "center", backgroundColor: "#FFF", borderRadius: 24 },
   emptyStateText: { fontSize: 16, color: "#999", textAlign: "center" },
+  // RTL / Urdu support
+  urduText: {
+    textAlign: "right",
+    writingDirection: "rtl",
+    fontFamily: undefined, // use system Urdu font
+    lineHeight: 24,
+  },
+  urduRow: {
+    flexDirection: "row-reverse",
+  },
   expenseRow: {
     flexDirection: "row",
     justifyContent: "space-between",

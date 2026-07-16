@@ -4,7 +4,9 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FallbackImage from "../../components/FallbackImage";
 import { useTranslation } from "../../context/LanguageContext";
-import { CropName, diseaseDatabase } from "../../src/data/diseaseDatabase";
+import { CropName } from "../../src/data/diseaseDatabase";
+import { useDiseases } from "../hooks/useDiseases";
+
 
 const CROP_EMOJIS: Record<CropName, string> = {
   Wheat: "🌾",
@@ -15,11 +17,12 @@ const CROP_EMOJIS: Record<CropName, string> = {
 // ─── Urdu market data ────────────────────────────────────────────────────────
 const URDU_CITIES = ["لاہور", "ملتان", "فیصل آباد", "کراچی", "پشاور"];
 const URDU_SHOPS = [
-  "ہال روڈ اور بند روڈ کیڑے مار ادویات کی قطار (لاہور)",
-  "نشتر چوک / عبدالی روڈ زرعی مارکیٹ (ملتان)",
-  "جھنگ روڈ اور سوسن روڈ ان پٹ ڈیلرز (فیصل آباد)",
-  "سپر ہائی وے اور ملیر زرعی کیمیکل زون (کراچی)",
-  "دلازاک روڈ اور رنگ روڈ اسپرے شاپس (پشاور)",
+  "لاسانی ایگرو سروسز اور ظفر برادرز، جی ٹی روڈ، شاہدرہ مور کے قریب، لاہور",
+  "ایگریسائیڈز پرائیویٹ لمیٹڈ، چوبرجی شاپنگ سینٹر، ملتان روڈ، لاہور",
+  "وہاڑی روڈ اور خانیوال روڈ کے زرعی کیمیکل ڈیلر، ملتان",
+  "رانا ذاری کارپوریشن، نئی سبزی منڈی، صادھر، جھنگ روڈ، فیصل آباد",
+  "فائیو اسٹار ایگرو کیمیکلز اور رائل ایگرو کیمیکلز، پرانی سبزی منڈی، کراچی",
+  "فارمیسٹو کیمیکلز اور سوات ایگرو کیمیکلز، ڈینز ٹریڈ سینٹر، صدر روڈ، پشاور",
 ];
 
 // ─── Chemical solution timing/dosage/method Urdu translations ─────────────────
@@ -117,16 +120,30 @@ function translatePrice(text: string): string {
 }
 
 export default function DiseaseDetailScreen() {
+  const { diseases: allDiseases } = useDiseases();
+
   const { t, language } = useTranslation();
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const cropName =
-    (String(id || "") as any).charAt(0).toUpperCase() +
-    String(id || "").slice(1).toLowerCase();
+  const { id, cropName: paramCropName } = useLocalSearchParams<{ id?: string; cropName?: string }>();
+  const cropName = useMemo(() => {
+    if (paramCropName) {
+      // Normalize cropName from parameters
+      const normalized = paramCropName.trim().toLowerCase();
+      if (normalized === 'wheat' || normalized === 'r1') return 'Wheat';
+      if (normalized === 'rice' || normalized === 'k1') return 'Rice';
+      if (normalized === 'cotton' || normalized === 'k2') return 'Cotton';
+      return paramCropName;
+    }
+    const cleanId = String(id || "").trim().toLowerCase();
+    if (cleanId === "r1" || cleanId === "wheat") return "Wheat";
+    if (cleanId === "k1" || cleanId === "rice") return "Rice";
+    if (cleanId === "k2" || cleanId === "cotton") return "Cotton";
+    return cleanId.charAt(0).toUpperCase() + cleanId.slice(1);
+  }, [id, paramCropName]);
 
   const diseases = useMemo(() => {
     if (!cropName) return [];
-    return diseaseDatabase.filter((d) => d.crop === cropName);
-  }, [cropName]);
+    return allDiseases.filter((d) => d.crop.toLowerCase() === cropName.toLowerCase());
+  }, [cropName, allDiseases]);
 
   const isUrdu = language === "ur";
 
@@ -372,7 +389,8 @@ export default function DiseaseDetailScreen() {
             </View>
           );
         })}
-      </ScrollView>
+        </ScrollView>
+  
     </SafeAreaView>
   );
 }
